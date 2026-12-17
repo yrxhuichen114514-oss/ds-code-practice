@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="DS 默写室">
+  <rect width="512" height="512" rx="112" fill="#163d31"/>
+  <circle cx="410" cy="102" r="128" fill="#e9b54d" opacity=".08"/>
+  <circle cx="88" cy="432" r="166" fill="none" stroke="#e9b54d" stroke-opacity=".12" stroke-width="3"/>
+  <circle cx="88" cy="432" r="112" fill="none" stroke="#e9b54d" stroke-opacity=".1" stroke-width="3"/>
+  <g stroke="#f4eedf" stroke-width="15" stroke-linecap="round">
+    <path d="M256 146v104M256 250 144 350M256 250l112 100"/>
+    <path d="M144 350v48M144 350l-52 48M144 350l52 48" stroke-opacity=".45" stroke-width="11"/>
+    <path d="M368 350v48M368 350l-52 48M368 350l52 48" stroke-opacity=".45" stroke-width="11"/>
+  </g>
+  <circle cx="256" cy="136" r="44" fill="#e9b54d"/>
+  <circle cx="144" cy="348" r="35" fill="#f4eedf"/>
+  <circle cx="368" cy="348" r="35" fill="#f4eedf"/>
+  <circle cx="92" cy="410" r="22" fill="#f4eedf" opacity=".55"/>
+  <circle cx="144" cy="410" r="22" fill="#f4eedf" opacity=".55"/>
+  <circle cx="196" cy="410" r="22" fill="#f4eedf" opacity=".55"/>
+  <circle cx="316" cy="410" r="22" fill="#f4eedf" opacity=".55"/>
+  <circle cx="368" cy="410" r="22" fill="#f4eedf" opacity=".55"/>
+  <circle cx="420" cy="410" r="22" fill="#f4eedf" opacity=".55"/>
+</svg>
