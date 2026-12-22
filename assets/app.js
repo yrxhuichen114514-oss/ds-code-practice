@@ -1,24 +1,45 @@
-/* 数据结构 · 代码默写室 —— 前端逻辑（无依赖） */
+/* 数据结构 · 期末刷题室 —— 前端逻辑（无依赖） */
 (function () {
   'use strict';
 
   const BANK = window.DS_BANK;
   const STUDY = window.DS_STUDY;
+  const EXAM = window.DS_EXAM;
+  const REVIEW = window.DS_REVIEW;
   const view = document.getElementById('view');
 
-  if (!BANK || !STUDY || !Array.isArray(BANK.questions) || !Array.isArray(BANK.chapters)) {
-    view.innerHTML = '<div class="empty-state"><strong>题库加载失败</strong><p>请确认 data/bank.js 和 data/study.js 存在，然后刷新页面。</p></div>';
+  if (
+    !BANK ||
+    !STUDY ||
+    !EXAM ||
+    !REVIEW ||
+    !Array.isArray(BANK.questions) ||
+    !Array.isArray(BANK.chapters) ||
+    !Array.isArray(EXAM.questions) ||
+    !Array.isArray(EXAM.sections) ||
+    !Array.isArray(STUDY.cards) ||
+    !Array.isArray(REVIEW.cards)
+  ) {
+    view.innerHTML =
+      '<div class="empty-state"><strong>题库加载失败</strong><p>请确认 data/bank.js、data/study.js、data/exam.js、data/review.js 都存在，然后刷新页面。</p></div>';
     return;
   }
 
   const VERSION = BANK.meta.version;
   const UPDATED = BANK.meta.updated;
+  const EXAM_VERSION = EXAM.meta.version;
+  const EXAM_UPDATED = EXAM.meta.updated;
   const QUESTIONS = BANK.questions;
   const CHAPTERS = BANK.chapters;
   const STUDY_CARDS = STUDY.cards;
+  const EXAM_QUESTIONS = EXAM.questions;
+  const EXAM_SECTIONS = EXAM.sections;
+  const REVIEW_CARDS = REVIEW.cards;
   const QUESTION_BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));
   const CHAPTER_BY_ID = new Map(CHAPTERS.map((c) => [c.id, c]));
   const STUDY_CARD_BY_ID = new Map(STUDY_CARDS.map((c) => [c.id, c]));
+  const EXAM_QUESTION_BY_ID = new Map(EXAM_QUESTIONS.map((q) => [q.id, q]));
+  const EXAM_SECTION_BY_ID = new Map(EXAM_SECTIONS.map((s) => [s.id, s]));
   const STORAGE_KEY = 'ds-code-practice-v1';
   const THEME_KEY = 'ds-theme';
 
@@ -37,6 +58,39 @@
           chapter ? chapter.source : ''
         ]
           .join(' ')
+          .toLowerCase()
+      ];
+    })
+  );
+
+  const EXAM_SEARCH = new Map(
+    EXAM_QUESTIONS.map((question) => {
+      const section = EXAM_SECTION_BY_ID.get(question.section);
+      const blocks = [...(question.prompt || []), ...(question.answer || [])];
+      const blockText = blocks
+        .map((block) =>
+          [
+            block.text,
+            block.code,
+            block.title,
+            ...(block.items || []),
+            ...(block.rows ? block.rows.flat() : [])
+          ]
+            .filter(Boolean)
+            .join(' ')
+        )
+        .join(' ');
+      return [
+        question.id,
+        [
+          question.title,
+          question.tags.join(' '),
+          question.types.join(' '),
+          section ? section.title : '',
+          blockText
+        ]
+          .join(' ')
+          .replace(/<[^>]*>/g, ' ')
           .toLowerCase()
       ];
     })
@@ -63,25 +117,31 @@
     download: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     upload: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    clock: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 1.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    clock: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 1.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    list: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4" cy="6" r="1.3" fill="currentColor"/><circle cx="4" cy="12" r="1.3" fill="currentColor"/><circle cx="4" cy="18" r="1.3" fill="currentColor"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
   };
 
   const NAV = [
     { route: 'home', label: '总览', icon: 'home' },
-    { route: 'study', label: '学习', icon: 'book' },
+    { route: 'review', label: '复习', icon: 'book' },
+    { route: 'bank', label: '题库', icon: 'list' },
     { route: 'practice', label: '默写', icon: 'code' },
-    { route: 'wrong', label: '错题本', icon: 'review' }
+    { route: 'wrong', label: '错题', icon: 'review' }
   ];
 
   const ROUTE_TITLES = {
     home: '总览',
-    study: '学习',
+    review: '复习',
+    bank: '题库',
     practice: '默写',
-    wrong: '错题本'
+    wrong: '错题',
+    study: '代码卡片'
   };
 
   let state;
   let sessionDroppedOnLoad = false;
+  let diagramSeq = 0;
 
   function icon(name) {
     return ICONS[name] || '';
@@ -98,6 +158,13 @@
 
   function escapeAttr(value) {
     return escapeHTML(value).replace(/\n/g, '&#10;');
+  }
+
+  function stripHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   function count(value) {
@@ -130,6 +197,59 @@
       if (record) out[id] = record;
     });
     return out;
+  }
+
+  function normalizeExamRecord(record) {
+    if (!record || typeof record !== 'object') return null;
+    const status = record.status === 'mastered' || record.mastered === true
+      ? 'mastered'
+      : record.status === 'review'
+        ? 'review'
+        : null;
+    if (!status) return null;
+    return {
+      status,
+      mastered: status === 'mastered',
+      lastAt: Number.isFinite(Number(record.lastAt)) ? Number(record.lastAt) : null
+    };
+  }
+
+  function sanitizeExamProgress(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    Object.keys(raw).forEach((id) => {
+      if (!EXAM_QUESTION_BY_ID.has(id)) return;
+      const record = normalizeExamRecord(raw[id]);
+      if (record) out[id] = record;
+    });
+    return out;
+  }
+
+  function normalizeExamDrill(drill) {
+    if (!drill || drill.version !== EXAM_VERSION || !Array.isArray(drill.ids)) return null;
+    const ids = drill.ids.filter((id) => typeof id === 'string' && EXAM_QUESTION_BY_ID.has(id));
+    if (!ids.length) return null;
+    const idSet = new Set(ids);
+    const index = Math.min(Math.max(Number.isInteger(drill.index) ? drill.index : 0, 0), ids.length);
+    const done = Boolean(drill.done) || index >= ids.length;
+    const results = {};
+    if (drill.results && typeof drill.results === 'object') {
+      Object.keys(drill.results).forEach((id) => {
+        if (idSet.has(id) && ['mastered', 'review'].includes(drill.results[id])) {
+          results[id] = drill.results[id];
+        }
+      });
+    }
+    return {
+      ids,
+      index,
+      done,
+      results,
+      label: typeof drill.label === 'string' ? drill.label : '题库刷题',
+      custom: Boolean(drill.custom),
+      startedAt: Number.isFinite(Number(drill.startedAt)) ? Number(drill.startedAt) : Date.now(),
+      version: EXAM_VERSION
+    };
   }
 
   function normalizeSession(session) {
@@ -195,7 +315,10 @@
       progress: {},
       settings: { practiceOrder: 'seq' },
       session: null,
-      study: { chapter: 'all', query: '' }
+      study: { chapter: 'all', query: '' },
+      examProgress: {},
+      exam: { section: 'all', status: 'all', view: 'list', query: '', drill: null },
+      review: { section: 'all' }
     };
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
@@ -205,6 +328,17 @@
       if (raw.study && typeof raw.study === 'object') {
         if (CHAPTER_BY_ID.has(raw.study.chapter) || raw.study.chapter === 'all') base.study.chapter = raw.study.chapter;
         if (typeof raw.study.query === 'string') base.study.query = raw.study.query;
+      }
+      base.examProgress = sanitizeExamProgress(raw.examProgress);
+      if (raw.exam && typeof raw.exam === 'object') {
+        if (EXAM_SECTION_BY_ID.has(raw.exam.section) || raw.exam.section === 'all') base.exam.section = raw.exam.section;
+        if (['all', 'unmastered', 'review', 'mastered'].includes(raw.exam.status)) base.exam.status = raw.exam.status;
+        if (raw.exam.view === 'drill' || raw.exam.view === 'list') base.exam.view = raw.exam.view;
+        if (typeof raw.exam.query === 'string') base.exam.query = raw.exam.query;
+        base.exam.drill = normalizeExamDrill(raw.exam.drill);
+      }
+      if (raw.review && typeof raw.review === 'object') {
+        if (EXAM_SECTION_BY_ID.has(raw.review.section) || raw.review.section === 'all') base.review.section = raw.review.section;
       }
       if (raw.session && raw.session.version !== VERSION) {
         sessionDroppedOnLoad = true;
@@ -279,6 +413,72 @@
       accuracy: judged ? Math.round((correct / judged) * 100) : null,
       unresolved: unresolvedQuestions().length
     };
+  }
+
+  function examQuestionStatus(questionId) {
+    const record = state.examProgress[questionId];
+    return record ? record.status : 'new';
+  }
+
+  function examOverallStats() {
+    let mastered = 0;
+    let review = 0;
+    let practiced = 0;
+    EXAM_QUESTIONS.forEach((question) => {
+      const record = state.examProgress[question.id];
+      if (!record) return;
+      practiced += 1;
+      if (record.status === 'mastered') mastered += 1;
+      else if (record.status === 'review') review += 1;
+    });
+    return {
+      total: EXAM_QUESTIONS.length,
+      mastered,
+      review,
+      practiced,
+      percent: EXAM_QUESTIONS.length ? Math.round((mastered / EXAM_QUESTIONS.length) * 100) : 0
+    };
+  }
+
+  function examSectionStats(sectionId) {
+    const questions = EXAM_QUESTIONS.filter((question) => question.section === sectionId);
+    const mastered = questions.filter((question) => examQuestionStatus(question.id) === 'mastered').length;
+    return {
+      total: questions.length,
+      mastered,
+      review: questions.filter((question) => examQuestionStatus(question.id) === 'review').length,
+      percent: questions.length ? Math.round((mastered / questions.length) * 100) : 0
+    };
+  }
+
+  function examReviewQuestions() {
+    return EXAM_QUESTIONS.filter((question) => examQuestionStatus(question.id) === 'review');
+  }
+
+  function getExamFilterIds(section, status) {
+    return EXAM_QUESTIONS.filter((question) => {
+      if (section !== 'all' && question.section !== section) return false;
+      const current = examQuestionStatus(question.id);
+      if (status === 'unmastered') return current !== 'mastered';
+      if (status === 'review') return current === 'review';
+      if (status === 'mastered') return current === 'mastered';
+      return true;
+    }).map((question) => question.id);
+  }
+
+  function getExamDrillActive() {
+    return state.exam.drill && !state.exam.drill.done ? state.exam.drill : null;
+  }
+
+  function getExamDrillQuestion() {
+    const drill = getExamDrillActive();
+    if (!drill) return null;
+    const id = drill.ids[drill.index];
+    return EXAM_QUESTION_BY_ID.get(id) || null;
+  }
+
+  function totalReviewCount() {
+    return examOverallStats().review + unresolvedQuestions().length;
   }
 
   function getFilterIds(filter) {
@@ -472,7 +672,7 @@
       if (active) element.setAttribute('aria-current', 'page');
       else element.removeAttribute('aria-current');
     });
-    const badgeCount = unresolvedQuestions().length;
+    const badgeCount = totalReviewCount();
     document.querySelectorAll('[data-nav-badge]').forEach((element) => {
       element.textContent = String(badgeCount);
       element.hidden = badgeCount === 0;
@@ -480,9 +680,9 @@
     const title = ROUTE_TITLES[route] || '总览';
     const pageTitle = document.getElementById('page-title');
     if (pageTitle) pageTitle.textContent = title;
-    document.title = title + ' · 数据结构 · 代码默写室';
+    document.title = title + ' · 数据结构 · 期末刷题室';
     const sideVersion = document.getElementById('side-version');
-    if (sideVersion) sideVersion.textContent = '题库 v' + VERSION;
+    if (sideVersion) sideVersion.textContent = '题库 v' + EXAM_VERSION;
     updateThemeButton();
   }
 
@@ -566,76 +766,121 @@
     );
   }
 
+  function renderExamSectionCard(section) {
+    const stats = examSectionStats(section.id);
+    return (
+      '<article class="chapter-card">' +
+      '<div class="chapter-head"><span class="chapter-num" style="' +
+      chapterTone(section) +
+      '">' +
+      String(section.num).padStart(2, '0') +
+      '</span><span class="chapter-source">' +
+      escapeHTML(section.range) +
+      '</span></div>' +
+      '<h3>' +
+      escapeHTML(section.title) +
+      '</h3>' +
+      '<p class="chapter-sub">' +
+      escapeHTML(section.blurb) +
+      '</p>' +
+      '<div class="chapter-progress"><div class="bar"><span style="width:' +
+      stats.percent +
+      '%"></span></div><small>' +
+      stats.mastered +
+      ' / ' +
+      stats.total +
+      ' 已掌握</small></div>' +
+      '<div class="chapter-actions">' +
+      '<button type="button" class="btn" data-action="review-section" data-section="' +
+      escapeAttr(section.id) +
+      '">复习</button>' +
+      '<button type="button" class="btn btn--primary" data-action="exam-start-section" data-section="' +
+      escapeAttr(section.id) +
+      '">刷题</button>' +
+      '</div>' +
+      '</article>'
+    );
+  }
+
   function renderHome() {
-    const stats = overallStats();
-    const active = getActiveSession();
-    const percent = stats.total ? Math.round((stats.mastered / stats.total) * 100) : 0;
-    const accuracy = stats.accuracy === null ? '—' : stats.accuracy + '%';
+    const stats = examOverallStats();
+    const old = overallStats();
+    const active = getExamDrillActive();
+    const reviewTotal = totalReviewCount();
     const cta = active
-      ? '<button type="button" class="btn btn--amber btn--lg" data-action="continue-session">继续默写 · 第 ' +
+      ? '<button type="button" class="btn btn--amber btn--lg" data-action="continue-exam-drill">继续刷题 · 第 ' +
         (active.index + 1) +
         ' / ' +
         active.ids.length +
         ' 题</button>'
-      : '<button type="button" class="btn btn--amber btn--lg" data-action="go-practice">开始默写</button>';
+      : '<button type="button" class="btn btn--amber btn--lg" data-action="start-exam-home">开始刷题</button>';
     const sessionChip = active
-      ? '<div class="session-chip">上次练到：' + escapeHTML(active.title) + ' · 第 ' + (active.index + 1) + ' 题</div>'
+      ? '<div class="session-chip">上次练到：' +
+        escapeHTML(active.label) +
+        ' · 第 ' +
+        (active.index + 1) +
+        ' 题</div>'
       : '';
-    const chapterCards = CHAPTERS.map((chapter) => renderChapterCard(chapter, 'home')).join('');
+    const sectionCards = EXAM_SECTIONS.map(renderExamSectionCard).join('');
 
     return (
       '<div class="page">' +
       '<section class="hero">' +
       '<div class="hero-copy">' +
-      '<span class="eyebrow">数据结构 · 期末代码练习</span>' +
-      '<h1>把关键代码，<br><em>写到手上。</em></h1>' +
-      '<p class="hero-lead">九次作业，' +
-      QUESTIONS.length +
-      ' 道补全题。先读懂，再默写；答错或看过答案的题会自动回流到错题本。</p>' +
+      '<span class="eyebrow">2026—2027 学年第一学期 · 期末题库</span>' +
+      '<h1>把 37 道题，<br><em>刷成自己的。</em></h1>' +
+      '<p class="hero-lead">覆盖线性表、栈和队列、树和二叉树、图、算法设计。先自己写，再展开参考答案；不会的题一键标记「需再看」。</p>' +
       sessionChip +
       '<div class="hero-actions">' +
       cta +
-      '<a class="btn btn--ghost btn--lg" href="#/study">先看学习页</a>' +
+      '<a class="btn btn--ghost btn--lg" href="#/review">看复习要点</a>' +
       '</div>' +
       '<div class="hero-meta"><span>题库 v' +
-      escapeHTML(VERSION) +
+      escapeHTML(EXAM_VERSION) +
       '</span><span>' +
-      escapeHTML(UPDATED) +
-      ' 更新</span><span>手机 / 电脑自动适配</span></div>' +
+      escapeHTML(EXAM_UPDATED) +
+      ' 更新</span><span>参考答案 AI 整理</span></div>' +
       '</div>' +
       '<div class="hero-aside">' +
       '<div class="hero-progress">' +
       '<div class="ring" style="--p:' +
-      percent +
-      '" role="img" aria-label="已掌握 ' +
-      percent +
+      stats.percent +
+      '" role="img" aria-label="题库已掌握 ' +
+      stats.percent +
       '%"><div class="ring-inner"><strong>' +
-      percent +
-      '%</strong><span>已掌握</span></div></div>' +
+      stats.percent +
+      '%</strong><span>题库已掌握</span></div></div>' +
       '<div class="hero-progress-copy"><span>当前进度</span><strong>' +
       stats.mastered +
       ' / ' +
       stats.total +
-      ' 题</strong><span>答对后自动记入</span></div>' +
+      ' 题</strong><span>先写再看，自评掌握</span></div>' +
       '</div>' +
       '</div>' +
       '</section>' +
       '<div class="stat-grid">' +
-      statCard('已掌握', stats.mastered + '<small> / ' + stats.total + ' 题</small>', '答对后自动标记', 'target') +
-      statCard('已练题', stats.practiced + '<small> 道</small>', '累计答题 ' + stats.attempts + ' 次', 'activity') +
-      statCard('正确率', accuracy, '按判题结果统计', 'percent') +
-      statCard('待复习', stats.unresolved + '<small> 题</small>', '错题 + 看过答案', 'review') +
+      statCard('题库已掌握', stats.mastered + '<small> / ' + stats.total + ' 题</small>', '对照参考答案自评', 'target') +
+      statCard('已自评', stats.practiced + '<small> 道</small>', '先自己写，再看答案', 'activity') +
+      statCard('待复习', reviewTotal + '<small> 题</small>', '题库需再看 + 代码填空错题', 'review') +
+      statCard('代码填空', old.mastered + '<small> / ' + old.total + ' 题</small>', '作业补充练习', 'code') +
       '</div>' +
-      '<div class="section-head"><div><h2>章节地图</h2><p>点「学习」先过一遍，再点「默写」开始补全代码。</p></div></div>' +
+      '<div class="section-head"><div><h2>五大模块</h2><p>每道题先做再看答案；「需再看」会自动进入待复习。</p></div></div>' +
       '<div class="chapter-grid">' +
-      chapterCards +
+      sectionCards +
       '</div>' +
       '<div class="update-card">' +
       '<span class="update-icon">' +
-      icon('refresh') +
+      icon('info') +
       '</span>' +
-      '<div class="update-copy"><strong>题库会跟着课程更新</strong><p>目前收录九次作业。老师给出新范围或新题型后，更新 data/bank.js 与 data/study.js 并推送到 GitHub，手机刷新就能看到新版。</p></div>' +
-      '<button type="button" class="btn btn--sm" data-action="open-settings">更新说明</button>' +
+      '<div class="update-copy"><strong>参考答案说明</strong><p>参考答案由 AI 根据题目整理，主观题表述可能不同；只要思路、步骤、边界和复杂度一致即可。发现偏差可以随时让我改。</p></div>' +
+      '<button type="button" class="btn btn--sm" data-action="open-settings">题库信息</button>' +
+      '</div>' +
+      '<div class="update-card">' +
+      '<span class="update-icon">' +
+      icon('code') +
+      '</span>' +
+      '<div class="update-copy"><strong>想再练代码填空？</strong><p>九次作业的 42 道补全题保留为补充练习；代码设计题第 30–37 题的完整参考答案已经放进题库。</p></div>' +
+      '<button type="button" class="btn btn--sm" data-action="go-practice">去默写</button>' +
       '</div>' +
       '</div>'
     );
@@ -771,9 +1016,9 @@
     return (
       '<div class="page">' +
       pageHead(
-        '学习 · ' + STUDY_CARDS.length + ' 张卡片',
-        '先把代码读薄',
-        '一段关键代码，配上必记点和易错点。读完后可以遮住按钮自己回想一遍，再去「默写」里补全。',
+        '代码卡片 · ' + STUDY_CARDS.length + ' 张 · 作业补充',
+        '作业代码速查',
+        '九次作业里的关键代码、必记点和易错点。想练手感可以再去「默写」里做代码填空。',
         '<button type="button" class="btn btn--primary" data-action="go-practice">去默写 ' +
           icon('arrow') +
           '</button>'
@@ -830,6 +1075,1060 @@
     if (clearButton) clearButton.hidden = !query;
   }
 
+  function renderBlocks(blocks, options) {
+    const opts = options || {};
+    return (blocks || [])
+      .map((block) => {
+        if (!block) return '';
+        switch (block.kind) {
+          case 'p':
+            return '<p>' + block.text + '</p>';
+          case 'h':
+            return '<h4 class="answer-subhead">' + block.text + '</h4>';
+          case 'list': {
+            const tag = block.ordered ? 'ol' : 'ul';
+            return (
+              '<' +
+              tag +
+              '>' +
+              (block.items || []).map((item) => '<li>' + item + '</li>').join('') +
+              '</' +
+              tag +
+              '>'
+            );
+          }
+          case 'formula':
+            return '<div class="formula-block">' + escapeHTML(block.text).replace(/\n/g, '<br>') + '</div>';
+          case 'pre':
+            return '<pre class="answer-pre">' + escapeHTML(block.text) + '</pre>';
+          case 'table':
+            return (
+              '<div class="table-scroll"><table class="answer-table"><thead><tr>' +
+              (block.head || []).map((cell) => '<th>' + cell + '</th>').join('') +
+              '</tr></thead><tbody>' +
+              (block.rows || [])
+                .map((row) => '<tr>' + row.map((cell) => '<td>' + cell + '</td>').join('') + '</tr>')
+                .join('') +
+              '</tbody></table></div>'
+            );
+          case 'code':
+            return (
+              '<div class="code-shell answer-code"><div class="code-head"><span class="code-head-label">' +
+              escapeHTML(opts.codeLabel || '参考代码') +
+              '</span></div><div class="code-body">' +
+              renderCodeHtml(block.code) +
+              '</div></div>'
+            );
+          case 'diagram':
+            return renderDiagram(block.figure);
+          case 'note': {
+            const tones = ['info', 'warn', 'success'];
+            const tone = tones.includes(block.tone) ? block.tone : 'info';
+            const iconName = tone === 'warn' ? 'alert' : tone === 'success' ? 'check' : 'info';
+            return (
+              '<div class="answer-note answer-note--' +
+              tone +
+              '"><span class="answer-note-icon">' +
+              icon(iconName) +
+              '</span><div><strong>' +
+              escapeHTML(block.title || '') +
+              '</strong>' +
+              (block.text ? '<span>' + block.text + '</span>' : '') +
+              '</div></div>'
+            );
+          }
+          default:
+            return '';
+        }
+      })
+      .join('');
+  }
+
+  function renderDiagram(figureKey) {
+    const figure = typeof figureKey === 'string' ? (EXAM.figures || {})[figureKey] : figureKey;
+    if (!figure) return '';
+    let svg = '';
+    if (figure.type === 'tree') svg = renderTreeSvg(figure);
+    else if (figure.type === 'graph') svg = renderGraphSvg(figure);
+    if (!svg) return '';
+    return (
+      '<figure class="diagram">' +
+      svg +
+      (figure.caption ? '<figcaption>' + escapeHTML(figure.caption) + '</figcaption>' : '') +
+      '</figure>'
+    );
+  }
+
+  function renderTreeSvg(figure) {
+    let leafIndex = 0;
+    let maxDepth = 0;
+    let leafCount = 0;
+    const nodes = [];
+    function layout(node, depth) {
+      if (!node) return null;
+      if (!node.left && !node.right) {
+        node.__x = leafIndex;
+        node.__y = depth;
+        node.__leaf = true;
+        leafIndex += 1;
+        leafCount += 1;
+      } else {
+        const left = layout(node.left, depth + 1);
+        const right = layout(node.right, depth + 1);
+        node.__leaf = false;
+        if (left && right) node.__x = (left.__x + right.__x) / 2;
+        else if (left) node.__x = left.__x;
+        else if (right) node.__x = right.__x;
+        node.__y = depth;
+      }
+      maxDepth = Math.max(maxDepth, depth);
+      nodes.push(node);
+      return node;
+    }
+    layout(figure.root, 0);
+    const xGap = 82;
+    const yGap = 68;
+    const marginX = 46;
+    const marginY = 38;
+    const width = Math.max(240, leafCount * xGap + marginX * 2);
+    const height = Math.max(190, (maxDepth + 1) * yGap + marginY * 2 + 22);
+    const pos = new Map(nodes.map((node) => [node, { x: marginX + node.__x * xGap, y: marginY + node.__y * yGap }]));
+    const lines = [];
+    function addEdge(parent, child, label) {
+      if (!child) return;
+      const a = pos.get(parent);
+      const b = pos.get(child);
+      lines.push(
+        '<line class="tree-edge" x1="' +
+          a.x +
+          '" y1="' +
+          a.y +
+          '" x2="' +
+          b.x +
+          '" y2="' +
+          b.y +
+          '"></line>'
+      );
+      if (label) {
+        lines.push(
+          '<text class="tree-edge-label" x="' +
+            (a.x + b.x) / 2 +
+            '" y="' +
+            (a.y + b.y) / 2 +
+            '">' +
+            label +
+            '</text>'
+        );
+      }
+    }
+    nodes.forEach((node) => {
+      const labels = figure.edgeLabels;
+      addEdge(node, node.left, labels ? '0' : '');
+      addEdge(node, node.right, labels ? '1' : '');
+    });
+    const circles = nodes
+      .map((node) => {
+        const point = pos.get(node);
+        const radius = String(node.label).length >= 4 ? 24 : 21;
+        return (
+          '<g class="tree-node-group">' +
+          '<circle class="tree-node' +
+          (node.__leaf ? ' is-leaf' : '') +
+          '" cx="' +
+          point.x +
+          '" cy="' +
+          point.y +
+          '" r="' +
+          radius +
+          '"></circle>' +
+          '<text class="tree-node-text" x="' +
+          point.x +
+          '" y="' +
+          point.y +
+          '">' +
+          escapeHTML(node.label) +
+          '</text>' +
+          '</g>'
+        );
+      })
+      .join('');
+    const maxWidth = 860;
+    return (
+      '<svg class="tree-svg" viewBox="0 0 ' +
+      width +
+      ' ' +
+      height +
+      '" style="max-width:' +
+      Math.min(width, maxWidth) +
+      'px" role="img" aria-label="' +
+      escapeAttr(figure.caption || '二叉树示意图') +
+      '">' +
+      lines.join('') +
+      circles +
+      '</svg>'
+    );
+  }
+
+  function renderGraphSvg(figure) {
+    const radius = 25;
+    const margin = 68;
+    const minX = Math.min(...figure.nodes.map((node) => node.x));
+    const maxX = Math.max(...figure.nodes.map((node) => node.x));
+    const minY = Math.min(...figure.nodes.map((node) => node.y));
+    const maxY = Math.max(...figure.nodes.map((node) => node.y));
+    const width = Math.max(240, maxX - minX + margin * 2);
+    const height = Math.max(220, maxY - minY + margin * 2);
+    const pos = new Map(
+      figure.nodes.map((node) => [node.id, { x: node.x - minX + margin, y: node.y - minY + margin }])
+    );
+    const markerId = 'ds-graph-arrow-' + ++diagramSeq;
+    const defs = figure.directed
+      ? '<defs><marker id="' +
+        markerId +
+        '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 Z" class="graph-arrow"></path></marker></defs>'
+      : '';
+    const edges = (figure.edges || [])
+      .map((edge) => {
+        const a = pos.get(edge.from);
+        const b = pos.get(edge.to);
+        if (!a || !b) return '';
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const length = Math.sqrt(dx * dx + dy * dy) || 1;
+        const ux = dx / length;
+        const uy = dy / length;
+        let x1 = a.x;
+        let y1 = a.y;
+        let x2 = b.x;
+        let y2 = b.y;
+        if (figure.directed) {
+          x1 = a.x + ux * radius;
+          y1 = a.y + uy * radius;
+          x2 = b.x - ux * (radius + 3);
+          y2 = b.y - uy * (radius + 3);
+        }
+        const midpointX = (a.x + b.x) / 2;
+        const midpointY = (a.y + b.y) / 2;
+        const offset = 14;
+        const labelX = midpointX - uy * offset;
+        const labelY = midpointY + ux * offset;
+        return (
+          '<line class="graph-edge" x1="' +
+          x1 +
+          '" y1="' +
+          y1 +
+          '" x2="' +
+          x2 +
+          '" y2="' +
+          y2 +
+          '"' +
+          (figure.directed ? ' marker-end="url(#' + markerId + ')"' : '') +
+          '></line>' +
+          (edge.w != null
+            ? '<text class="graph-edge-label" x="' +
+              labelX +
+              '" y="' +
+              labelY +
+              '">' +
+              escapeHTML(edge.w) +
+              '</text>'
+            : '')
+        );
+      })
+      .join('');
+    const nodes = (figure.nodes || [])
+      .map((node) => {
+        const point = pos.get(node.id);
+        return (
+          '<g class="graph-node-group">' +
+          '<circle class="graph-node" cx="' +
+          point.x +
+          '" cy="' +
+          point.y +
+          '" r="' +
+          radius +
+          '"></circle>' +
+          '<text class="graph-node-text" x="' +
+          point.x +
+          '" y="' +
+          point.y +
+          '">' +
+          escapeHTML(node.id) +
+          '</text>' +
+          '</g>'
+        );
+      })
+      .join('');
+    return (
+      '<svg class="graph-svg" viewBox="0 0 ' +
+      width +
+      ' ' +
+      height +
+      '" style="max-width:' +
+      Math.min(width, 880) +
+      'px" role="img" aria-label="' +
+      escapeAttr(figure.caption || '图') +
+      '">' +
+      defs +
+      edges +
+      nodes +
+      '</svg>'
+    );
+  }
+
+  function examStatusLabel(status) {
+    if (status === 'mastered') return '已掌握';
+    if (status === 'review') return '需再看';
+    return '未自评';
+  }
+
+  function examDrillLabel() {
+    const section = state.exam.section === 'all' ? null : EXAM_SECTION_BY_ID.get(state.exam.section);
+    const parts = [];
+    parts.push(section ? section.title : '全部题库');
+    if (state.exam.status === 'unmastered') parts.push('未掌握');
+    else if (state.exam.status === 'review') parts.push('需再看');
+    else if (state.exam.status === 'mastered') parts.push('已掌握');
+    return parts.join(' · ');
+  }
+
+  function renderExamSectionChips() {
+    const selected = state.exam.section;
+    return (
+      '<button type="button" class="chip' +
+      (selected === 'all' ? ' is-active' : '') +
+      '" data-action="exam-section" data-section="all">全部<span class="chip-count">' +
+      EXAM_QUESTIONS.length +
+      '</span></button>' +
+      EXAM_SECTIONS.map((section) => {
+        const total = EXAM_QUESTIONS.filter((question) => question.section === section.id).length;
+        return (
+          '<button type="button" class="chip' +
+          (selected === section.id ? ' is-active' : '') +
+          '" data-action="exam-section" data-section="' +
+          escapeAttr(section.id) +
+          '">' +
+          escapeHTML(section.title) +
+          '<span class="chip-count">' +
+          total +
+          '</span></button>'
+        );
+      }).join('')
+    );
+  }
+
+  function renderExamStatusChips() {
+    const selected = state.exam.status;
+    const stats = examOverallStats();
+    const counts = [
+      ['all', '全部', stats.total],
+      ['unmastered', '未掌握', stats.total - stats.mastered],
+      ['review', '需再看', stats.review],
+      ['mastered', '已掌握', stats.mastered]
+    ];
+    return counts
+      .map(
+        ([value, label, total]) =>
+          '<button type="button" class="chip' +
+          (selected === value ? ' is-active' : '') +
+          '" data-action="exam-status-filter" data-status="' +
+          value +
+          '">' +
+          label +
+          '<span class="chip-count" data-exam-count="' +
+          value +
+          '">' +
+          total +
+          '</span></button>'
+      )
+      .join('');
+  }
+
+  function renderExamControls(options) {
+    const opts = options || {};
+    const query = state.exam.query || '';
+    const shown = getExamFilterIds(state.exam.section, state.exam.status).length;
+    const stats = examOverallStats();
+    return (
+      '<div class="control-panel panel exam-controls">' +
+      (opts.showSearch
+        ? '<div class="search-box"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>' +
+          '<input class="search-input" id="exam-search" type="search" value="' +
+          escapeAttr(query) +
+          '" placeholder="搜索：Huffman、DFS、循环队列、插入…" aria-label="搜索题库" autocomplete="off">' +
+          '<button type="button" class="search-clear" data-action="clear-exam-search" aria-label="清除搜索"' +
+          (query ? '' : ' hidden') +
+          '>×</button></div>'
+        : '') +
+      '<div class="filter-head"><strong id="exam-count">' +
+      (opts.showSearch && query ? '筛选结果' : '共 ' + shown + ' 题') +
+      '</strong><span class="study-progress">题库已掌握 <strong data-exam-mastered>' +
+      stats.mastered +
+      '</strong> / ' +
+      stats.total +
+      '</span></div>' +
+      '<div class="filter-row"><span class="filter-label">范围</span><div class="chip-row chip-row--wrap">' +
+      renderExamSectionChips() +
+      '</div></div>' +
+      '<div class="filter-row"><span class="filter-label">状态</span><div class="chip-row chip-row--wrap">' +
+      renderExamStatusChips() +
+      '</div></div>' +
+      '</div>'
+    );
+  }
+
+  function applyExamSearchFilters() {
+    if (getRoute() !== 'bank' || state.exam.view !== 'list') return;
+    const query = (state.exam.query || '').trim().toLowerCase();
+    const cards = Array.from(document.querySelectorAll('.exam-card'));
+    let shown = 0;
+    cards.forEach((card) => {
+      const searchable = EXAM_SEARCH.get(card.dataset.examCard) || '';
+      const matches = !query || searchable.includes(query);
+      card.hidden = !matches;
+      if (matches) shown += 1;
+    });
+    document.querySelectorAll('.exam-section').forEach((section) => {
+      const anyVisible = Array.from(section.querySelectorAll('.exam-card')).some((card) => !card.hidden);
+      section.hidden = !anyVisible;
+    });
+    const countElement = document.getElementById('exam-count');
+    if (countElement) countElement.textContent = query ? '找到 ' + shown + ' 题' : '共 ' + cards.length + ' 题';
+    const empty = document.getElementById('exam-empty');
+    if (empty) empty.hidden = shown !== 0;
+    const clearButton = document.querySelector('[data-action="clear-exam-search"]');
+    if (clearButton) clearButton.hidden = !query;
+  }
+
+  function renderExamMarkButtons(question, options) {
+    const opts = options || {};
+    const status = examQuestionStatus(question.id);
+    return (
+      '<div class="exam-mark-row">' +
+      '<div class="exam-mark-left"><span class="exam-status-badge exam-status-badge--' +
+      status +
+      '" data-exam-card-status>' +
+      examStatusLabel(status) +
+      '</span><span class="exam-mark-tip">对照参考答案后自评</span></div>' +
+      '<div class="exam-mark-actions">' +
+      '<button type="button" class="btn btn--sm exam-mark-btn' +
+      (status === 'mastered' ? ' is-active' : '') +
+      '" data-action="exam-mark" data-result="mastered" data-exam-id="' +
+      escapeAttr(question.id) +
+      '">' +
+      icon('check') +
+      '我掌握了</button>' +
+      '<button type="button" class="btn btn--sm exam-mark-btn' +
+      (status === 'review' ? ' is-active' : '') +
+      '" data-action="exam-mark" data-result="review" data-exam-id="' +
+      escapeAttr(question.id) +
+      '">' +
+      icon('refresh') +
+      '需再看</button>' +
+      (opts.drill
+        ? '<button type="button" class="btn btn--sm btn--ghost" data-action="exam-drill-next">下一题</button>'
+        : '') +
+      '</div></div>'
+    );
+  }
+
+  function renderExamQuestionCard(question, options) {
+    const opts = options || {};
+    const section = EXAM_SECTION_BY_ID.get(question.section);
+    const status = examQuestionStatus(question.id);
+    return (
+      '<article class="question-card exam-card" data-exam-card="' +
+      escapeAttr(question.id) +
+      '">' +
+      '<div class="question-topline"><span>第 ' +
+      question.number +
+      ' 题</span><span class="dot"></span><span>' +
+      escapeHTML(section ? section.title : '') +
+      '</span><span class="dot"></span><span>' +
+      escapeHTML(question.types.join(' / ')) +
+      '</span><span class="dot"></span><span class="exam-status-inline">' +
+      examStatusLabel(status) +
+      '</span></div>' +
+      '<h2>' +
+      escapeHTML(question.title) +
+      '</h2>' +
+      '<div class="question-meta">' +
+      (question.tags || []).map((tag) => '<span class="tag">' + escapeHTML(tag) + '</span>').join('') +
+      '</div>' +
+      '<div class="exam-prompt answer-body">' +
+      renderBlocks(question.prompt, { codeLabel: '类型定义' }) +
+      '</div>' +
+      '<details class="exam-answer">' +
+      '<summary><span class="exam-answer-label">' +
+      icon('sparkles') +
+      '展开参考答案并自评</span><span class="exam-answer-hint">先自己写，再展开</span></summary>' +
+      '<div class="exam-answer-body">' +
+      '<div class="answer-body">' +
+      renderBlocks(question.answer) +
+      '</div>' +
+      renderExamMarkButtons(question, { drill: Boolean(opts.drill) }) +
+      '</div>' +
+      '</details>' +
+      '</article>'
+    );
+  }
+
+  function renderExamList() {
+    const sectionList =
+      state.exam.section === 'all'
+        ? EXAM_SECTIONS
+        : [EXAM_SECTION_BY_ID.get(state.exam.section)].filter(Boolean);
+    const sections = sectionList
+      .map((section) => {
+        const questions = EXAM_QUESTIONS.filter(
+          (question) => question.section === section.id && getExamFilterIds(section.id, state.exam.status).includes(question.id)
+        );
+        if (!questions.length) return '';
+        const stats = examSectionStats(section.id);
+        return (
+          '<section class="study-chapter exam-section" data-exam-section="' +
+          escapeAttr(section.id) +
+          '">' +
+          '<header class="study-chapter-head">' +
+          '<div class="study-chapter-title"><span class="chapter-num" style="' +
+          chapterTone(section) +
+          '">' +
+          String(section.num).padStart(2, '0') +
+          '</span><div><h3>' +
+          escapeHTML(section.title) +
+          '</h3><p>' +
+          escapeHTML(section.range) +
+          ' · ' +
+          escapeHTML(section.blurb) +
+          ' · 已掌握 ' +
+          stats.mastered +
+          ' / ' +
+          stats.total +
+          '</p></div></div>' +
+          '<button type="button" class="btn btn--sm" data-action="exam-start-section" data-section="' +
+          escapeAttr(section.id) +
+          '">刷这一节</button>' +
+          '</header>' +
+          questions.map((question) => renderExamQuestionCard(question, { drill: false })).join('') +
+          '</section>'
+        );
+      })
+      .join('');
+    return (
+      '<div class="exam-list">' +
+      sections +
+      '<div id="exam-empty" class="empty-state" hidden><span class="empty-icon">' +
+      icon('search') +
+      '</span><strong>没有符合条件的题目</strong><p>换一个范围、状态或关键词再试试。</p></div>' +
+      '</div>'
+    );
+  }
+
+  function renderExamDrillSummary(drill) {
+    let mastered = 0;
+    let review = 0;
+    Object.keys(drill.results).forEach((id) => {
+      if (drill.results[id] === 'mastered') mastered += 1;
+      else if (drill.results[id] === 'review') review += 1;
+    });
+    return (
+      '<div class="summary-card"><div class="summary-inner">' +
+      '<div class="summary-mark">' +
+      icon('check') +
+      '</div>' +
+      '<h2>这一轮刷完了。</h2>' +
+      '<p>本轮共 ' +
+      drill.ids.length +
+      ' 题。标记为「需再看」的题已经进入错题页，可以单独回炉。</p>' +
+      '<div class="summary-stats">' +
+      '<div class="summary-stat"><span>本轮题数</span><strong>' +
+      drill.ids.length +
+      '</strong></div>' +
+      '<div class="summary-stat"><span>已掌握</span><strong>' +
+      mastered +
+      '</strong></div>' +
+      '<div class="summary-stat"><span>需再看</span><strong>' +
+      review +
+      '</strong></div>' +
+      '</div>' +
+      '<div class="summary-actions">' +
+      '<button type="button" class="btn btn--primary btn--lg" data-action="exam-drill-restart">再刷一轮</button>' +
+      '<button type="button" class="btn btn--lg" data-action="exam-show-list">返回题目列表</button>' +
+      '<a class="btn btn--ghost btn--lg" href="#/wrong">去错题页</a>' +
+      '</div>' +
+      '</div></div>'
+    );
+  }
+
+  function renderExamDrill(drill) {
+    const question = getExamDrillQuestion();
+    const total = drill.ids.length;
+    const percent = total ? Math.round(((drill.index + 1) / total) * 100) : 0;
+    return (
+      '<div class="exam-drill">' +
+      '<div class="session-bar">' +
+      '<div class="session-info"><div class="session-title-row"><strong>' +
+      escapeHTML(drill.label) +
+      '</strong><span>' +
+      (drill.custom ? '单题' : '题库模式') +
+      '</span></div><div class="session-progress"><div class="bar"><span style="width:' +
+      percent +
+      '%"></span></div><small>第 ' +
+      (drill.index + 1) +
+      ' / ' +
+      total +
+      ' 题</small></div></div>' +
+      '<button type="button" class="btn btn--sm session-exit" data-action="exam-drill-restart">重新开始</button>' +
+      '</div>' +
+      (question ? renderExamQuestionCard(question, { drill: true }) : '') +
+      '</div>'
+    );
+  }
+
+  function renderBank() {
+    if (state.exam.view === 'drill' && !state.exam.drill) {
+      const drill = buildExamDrillFromFilters();
+      if (drill) {
+        state.exam.drill = drill;
+        persist();
+      } else {
+        state.exam.view = 'list';
+        persist();
+      }
+    }
+    const viewMode = state.exam.view === 'drill' ? 'drill' : 'list';
+    const drill = state.exam.drill;
+    const custom = viewMode === 'drill' && drill && drill.custom;
+    const activeDrill = getExamDrillActive();
+    const headAction =
+      viewMode === 'drill'
+        ? '<button type="button" class="btn" data-action="exam-show-list">返回题目列表</button>'
+        : '<button type="button" class="btn btn--primary" data-action="exam-start-drill">' +
+          icon('play') +
+          (activeDrill ? '继续刷题' : '开始刷题') +
+          '</button>';
+    let content = '';
+    if (viewMode === 'list') {
+      content = renderExamControls({ showSearch: true }) + renderExamList();
+    } else if (custom) {
+      content = drill && drill.done ? renderExamDrillSummary(drill) : drill ? renderExamDrill(drill) : renderExamList();
+    } else {
+      content = drill && drill.done ? renderExamDrillSummary(drill) : drill ? renderExamDrill(drill) : '';
+    }
+    return (
+      '<div class="page">' +
+      pageHead(
+        '期末题库 · ' + EXAM_QUESTIONS.length + ' 题',
+        '按题刷，按点记',
+        '每道题先自己在纸上写，再展开参考答案，最后标记「已掌握」或「需再看」。主观题不要求字句相同，思路、步骤、边界和复杂度对上即可。参考答案由 AI 整理。',
+        headAction
+      ) +
+      content +
+      '</div>'
+    );
+  }
+
+  function renderReviewCard(card) {
+    const questionText = (card.questionIds || []).length
+      ? '对应第 ' + card.questionIds.join('、') + ' 题'
+      : '';
+    return (
+      '<article class="review-card">' +
+      '<div class="review-card-head"><div><p class="study-card-kicker">' +
+      escapeHTML(card.tags.join(' · ')) +
+      '</p><h3>' +
+      escapeHTML(card.title) +
+      '</h3></div>' +
+      (questionText ? '<span class="review-qnums">' + escapeHTML(questionText) + '</span>' : '') +
+      '</div>' +
+      '<div class="answer-body review-body">' +
+      renderBlocks(card.body) +
+      '</div>' +
+      '</article>'
+    );
+  }
+
+  function renderReview() {
+    const selected = state.review.section;
+    const guide = selected === 'all'
+      ? '<div class="review-guide-grid">' +
+        REVIEW.guide
+          .map(
+            (item) =>
+              '<article class="review-guide-card"><h3>' +
+              escapeHTML(item.title) +
+              '</h3><div class="answer-body review-guide-body">' +
+              renderBlocks(item.body) +
+              '</div></article>'
+          )
+          .join('') +
+        '</div>'
+      : '';
+    const chips =
+      '<button type="button" class="chip' +
+      (selected === 'all' ? ' is-active' : '') +
+      '" data-action="review-filter" data-section="all">全部<span class="chip-count">' +
+      REVIEW_CARDS.length +
+      '</span></button>' +
+      EXAM_SECTIONS.map((section) => {
+        const total = REVIEW_CARDS.filter((card) => card.section === section.id).length;
+        return (
+          '<button type="button" class="chip' +
+          (selected === section.id ? ' is-active' : '') +
+          '" data-action="review-filter" data-section="' +
+          escapeAttr(section.id) +
+          '">' +
+          escapeHTML(section.title) +
+          '<span class="chip-count">' +
+          total +
+          '</span></button>'
+        );
+      }).join('');
+    const sections = EXAM_SECTIONS.map((section) => {
+      if (selected !== 'all' && selected !== section.id) return '';
+      const cards = REVIEW_CARDS.filter((card) => card.section === section.id);
+      if (!cards.length) return '';
+      return (
+        '<section class="review-section">' +
+        '<header class="study-chapter-head">' +
+        '<div class="study-chapter-title"><span class="chapter-num" style="' +
+        chapterTone(section) +
+        '">' +
+        String(section.num).padStart(2, '0') +
+        '</span><div><h3>' +
+        escapeHTML(section.title) +
+        '</h3><p>' +
+        escapeHTML(section.range) +
+        ' · ' +
+        escapeHTML(section.blurb) +
+        '</p></div></div>' +
+        '<button type="button" class="btn btn--sm btn--primary" data-action="exam-start-section" data-section="' +
+        escapeAttr(section.id) +
+        '">刷这一节</button>' +
+        '</header>' +
+        cards.map(renderReviewCard).join('') +
+        '</section>'
+      );
+    }).join('');
+    return (
+      '<div class="page">' +
+      pageHead(
+        '复习 · 按考法整理',
+        '考试怎么问，就怎么记',
+        '先看通用答题动作，再看五个模块的必背公式、操作步骤和易错点。每个模块都能直接跳去刷对应题目。',
+        '<button type="button" class="btn btn--primary" data-action="exam-start-home">开始刷题 ' +
+          icon('arrow') +
+          '</button>'
+      ) +
+      guide +
+      '<div class="control-panel panel">' +
+      '<div class="filter-head"><strong>复习要点</strong><span class="study-progress">' +
+      REVIEW_CARDS.length +
+      ' 张</span></div>' +
+      '<div class="chip-row chip-row--wrap">' +
+      chips +
+      '</div>' +
+      '</div>' +
+      sections +
+      '<div class="update-card">' +
+      '<span class="update-icon">' +
+      icon('code') +
+      '</span>' +
+      '<div class="update-copy"><strong>还想看作业代码卡片？</strong><p>九次作业的 17 张代码卡片和 42 道代码填空题还在，作为补充练习保留。</p></div>' +
+      '<a class="btn btn--sm" href="#/study">代码卡片</a>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function buildExamDrillFromFilters() {
+    const ids = getExamFilterIds(state.exam.section, state.exam.status);
+    if (!ids.length) return null;
+    return {
+      ids,
+      index: 0,
+      done: false,
+      results: {},
+      label: examDrillLabel(),
+      custom: false,
+      startedAt: Date.now(),
+      version: EXAM_VERSION
+    };
+  }
+
+  function activateExamDrill(drill) {
+    if (!drill) return false;
+    state.exam.drill = drill;
+    state.exam.view = 'drill';
+    state.exam.query = '';
+    persist();
+    updateChrome();
+    if (getRoute() === 'bank') {
+      renderRoute({ animate: false, scroll: true });
+    } else {
+      navigate('bank');
+    }
+    return true;
+  }
+
+  function startExamDrillFromFilters() {
+    const active = getExamDrillActive();
+    if (active) {
+      state.exam.view = 'drill';
+      persist();
+      updateChrome();
+      if (getRoute() === 'bank') renderRoute({ animate: false, scroll: true });
+      else navigate('bank');
+      return;
+    }
+    const drill = buildExamDrillFromFilters();
+    if (!drill) {
+      toast('这个范围暂时没有题目。');
+      return;
+    }
+    activateExamDrill(drill);
+  }
+
+  function startExamHome() {
+    const active = getExamDrillActive();
+    if (active) {
+      state.exam.view = 'drill';
+      persist();
+      updateChrome();
+      if (getRoute() === 'bank') renderRoute({ animate: false, scroll: true });
+      else navigate('bank');
+      return;
+    }
+    state.exam.section = 'all';
+    state.exam.status = 'all';
+    state.exam.query = '';
+    state.exam.view = 'drill';
+    state.exam.drill = null;
+    persist();
+    updateChrome();
+    if (getRoute() === 'bank') renderRoute({ animate: false, scroll: true });
+    else navigate('bank');
+  }
+
+  function continueExamDrill() {
+    if (!getExamDrillActive()) {
+      startExamHome();
+      return;
+    }
+    state.exam.view = 'drill';
+    persist();
+    updateChrome();
+    if (getRoute() === 'bank') renderRoute({ animate: false, scroll: true });
+    else navigate('bank');
+  }
+
+  function startExamSectionDrill(sectionId) {
+    if (sectionId !== 'all' && !EXAM_SECTION_BY_ID.has(sectionId)) return;
+    state.exam.section = sectionId;
+    state.exam.status = 'all';
+    state.exam.query = '';
+    state.exam.view = 'drill';
+    state.exam.drill = null;
+    if (!getExamFilterIds(sectionId, 'all').length) {
+      toast('这个范围暂时没有题目。');
+      return;
+    }
+    persist();
+    updateChrome();
+    if (getRoute() === 'bank') renderRoute({ animate: false, scroll: true });
+    else navigate('bank');
+  }
+
+  function startExamReviewDrill() {
+    state.exam.section = 'all';
+    state.exam.status = 'review';
+    state.exam.query = '';
+    state.exam.view = 'drill';
+    state.exam.drill = null;
+    if (!getExamFilterIds('all', 'review').length) {
+      toast('目前没有标记为「需再看」的题目。');
+      return;
+    }
+    persist();
+    updateChrome();
+    if (getRoute() === 'bank') renderRoute({ animate: false, scroll: true });
+    else navigate('bank');
+  }
+
+  function startExamQuestionDrill(questionId) {
+    const question = EXAM_QUESTION_BY_ID.get(questionId);
+    if (!question) return;
+    activateExamDrill({
+      ids: [question.id],
+      index: 0,
+      done: false,
+      results: {},
+      label: '单题重练 · ' + question.title,
+      custom: true,
+      startedAt: Date.now(),
+      version: EXAM_VERSION
+    });
+  }
+
+  function restartExamDrill() {
+    const old = state.exam.drill;
+    if (old && old.custom) {
+      activateExamDrill({
+        ids: old.ids.slice(),
+        index: 0,
+        done: false,
+        results: {},
+        label: old.label,
+        custom: true,
+        startedAt: Date.now(),
+        version: EXAM_VERSION
+      });
+      return;
+    }
+    state.exam.view = 'drill';
+    state.exam.query = '';
+    state.exam.drill = buildExamDrillFromFilters();
+    if (!state.exam.drill) {
+      state.exam.view = 'list';
+      state.exam.drill = null;
+      persist();
+      toast('这个范围暂时没有可重刷的题目。');
+      if (getRoute() === 'bank') renderRoute({ animate: false, scroll: false });
+      return;
+    }
+    persist();
+    updateChrome();
+    if (getRoute() === 'bank') renderRoute({ animate: false, scroll: true });
+  }
+
+  function showExamList() {
+    state.exam.view = 'list';
+    persist();
+    updateChrome();
+    if (getRoute() === 'bank') renderRoute({ animate: false, scroll: true });
+    else navigate('bank');
+  }
+
+  function updateExamCardInDom(questionId) {
+    const cards = Array.from(document.querySelectorAll('.exam-card'));
+    const card = cards.find((item) => item.dataset.examCard === questionId);
+    if (!card) return;
+    const status = examQuestionStatus(questionId);
+    const badge = card.querySelector('[data-exam-card-status]');
+    if (badge) {
+      badge.className = 'exam-status-badge exam-status-badge--' + status;
+      badge.textContent = examStatusLabel(status);
+    }
+    const inline = card.querySelector('.exam-status-inline');
+    if (inline) inline.textContent = examStatusLabel(status);
+    card.querySelectorAll('.exam-mark-btn').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.result === status);
+    });
+  }
+
+  function refreshExamStatusCounts() {
+    const stats = examOverallStats();
+    const values = {
+      all: stats.total,
+      unmastered: stats.total - stats.mastered,
+      review: stats.review,
+      mastered: stats.mastered
+    };
+    document.querySelectorAll('[data-exam-count]').forEach((element) => {
+      const key = element.dataset.examCount;
+      if (Object.prototype.hasOwnProperty.call(values, key)) element.textContent = String(values[key]);
+    });
+    document.querySelectorAll('[data-exam-mastered]').forEach((element) => {
+      element.textContent = String(stats.mastered);
+    });
+  }
+
+  function markExamQuestion(questionId, result) {
+    const question = EXAM_QUESTION_BY_ID.get(questionId);
+    if (!question) return;
+    state.examProgress[questionId] = {
+      status: result === 'mastered' ? 'mastered' : 'review',
+      mastered: result === 'mastered',
+      lastAt: Date.now()
+    };
+    const drill = state.exam.drill;
+    if (state.exam.view === 'drill' && drill) {
+      const currentId = drill.ids[drill.index];
+      if (currentId === questionId) {
+        drill.results[questionId] = result === 'mastered' ? 'mastered' : 'review';
+        drill.index += 1;
+        if (drill.index >= drill.ids.length) {
+          drill.index = drill.ids.length;
+          drill.done = true;
+        }
+      }
+      persist();
+      updateChrome();
+      if (getRoute() === 'bank') renderRoute({ animate: false, scroll: true });
+      else navigate('bank');
+      return;
+    }
+    persist();
+    updateExamCardInDom(questionId);
+    refreshExamStatusCounts();
+    updateChrome();
+    toast(result === 'mastered' ? '已标记为已掌握。' : '已加入「需再看」。');
+  }
+
+  function nextExamDrill() {
+    const drill = state.exam.drill;
+    if (!drill || drill.done) return;
+    drill.index += 1;
+    if (drill.index >= drill.ids.length) {
+      drill.index = drill.ids.length;
+      drill.done = true;
+    }
+    persist();
+    updateChrome();
+    if (getRoute() === 'bank') renderRoute({ animate: false, scroll: true });
+  }
+
+  function setExamSection(sectionId) {
+    if (sectionId !== 'all' && !EXAM_SECTION_BY_ID.has(sectionId)) return;
+    state.exam.section = sectionId;
+    state.exam.drill = null;
+    if (state.exam.view === 'drill' && !getExamFilterIds(sectionId, state.exam.status).length) {
+      state.exam.view = 'list';
+      toast('这个范围暂时没有题目。');
+    }
+    persist();
+    renderRoute({ animate: false, scroll: false });
+  }
+
+  function setExamStatus(status) {
+    if (!['all', 'unmastered', 'review', 'mastered'].includes(status)) return;
+    state.exam.status = status;
+    state.exam.drill = null;
+    if (state.exam.view === 'drill' && !getExamFilterIds(state.exam.section, status).length) {
+      state.exam.view = 'list';
+      toast('这个状态下暂时没有题目。');
+    }
+    persist();
+    renderRoute({ animate: false, scroll: false });
+  }
+
+  function setReviewSection(sectionId) {
+    if (sectionId !== 'all' && !EXAM_SECTION_BY_ID.has(sectionId)) return;
+    state.review.section = sectionId;
+    persist();
+    renderRoute({ animate: false, scroll: false });
+  }
+
+  function clearExamSearch() {
+    state.exam.query = '';
+    const search = document.getElementById('exam-search');
+    if (search) {
+      search.value = '';
+      search.focus();
+    }
+    applyExamSearchFilters();
+  }
+
   function renderPracticeSetup() {
     const stats = overallStats();
     const order = state.settings.practiceOrder;
@@ -838,9 +2137,9 @@
     return (
       '<div class="page">' +
       pageHead(
-        '默写 · 补全代码',
+        '代码填空 · 作业补充',
         '今天练哪一块？',
-        '考场上看到的是挖空的代码。选择范围，按顺序练或随机抽题；每一空都要自己写出来。',
+        '九次作业的 42 道补全题，作为代码手感练习。期末题库里的代码设计题（第 30–37 题）请到「题库」对照完整答案。',
         ''
       ) +
       '<div class="setup-intro">' +
@@ -1079,7 +2378,7 @@
       '<div class="summary-actions">' +
       '<button type="button" class="btn btn--primary btn--lg" data-action="repeat-session">再练一轮</button>' +
       '<button type="button" class="btn btn--lg" data-action="new-session">换个范围</button>' +
-      '<a class="btn btn--ghost btn--lg" href="#/wrong">去看错题本</a>' +
+      '<a class="btn btn--ghost btn--lg" href="#/wrong">去看错题页</a>' +
       '</div>' +
       '</div></div>' +
       '</div>'
@@ -1100,12 +2399,17 @@
   }
 
   function renderWrong() {
-    const items = unresolvedQuestions().sort((a, b) => {
+    const oldItems = unresolvedQuestions().sort((a, b) => {
       const aTime = state.progress[a.id] && state.progress[a.id].lastAt ? state.progress[a.id].lastAt : 0;
       const bTime = state.progress[b.id] && state.progress[b.id].lastAt ? state.progress[b.id].lastAt : 0;
       return bTime - aTime;
     });
-    const list = items
+    const examItems = examReviewQuestions().sort((a, b) => {
+      const aTime = state.examProgress[a.id] && state.examProgress[a.id].lastAt ? state.examProgress[a.id].lastAt : 0;
+      const bTime = state.examProgress[b.id] && state.examProgress[b.id].lastAt ? state.examProgress[b.id].lastAt : 0;
+      return bTime - aTime;
+    });
+    const oldList = oldItems
       .map((question) => {
         const chapter = CHAPTER_BY_ID.get(question.chapter);
         const record = state.progress[question.id];
@@ -1134,50 +2438,108 @@
         );
       })
       .join('');
+    const examList = examItems
+      .map((question) => {
+        const section = EXAM_SECTION_BY_ID.get(question.section);
+        const promptText = stripHtml(
+          (question.prompt || [])
+            .map((block) => block.text || '')
+            .filter(Boolean)
+            .join(' ')
+        );
+        return (
+          '<article class="wrong-item">' +
+          '<div class="wrong-item-main">' +
+          '<div class="wrong-item-meta"><span class="chapter-mini">' +
+          escapeHTML(section ? section.title : '') +
+          '</span><span class="tag">第 ' +
+          question.number +
+          ' 题</span><span class="tag">' +
+          escapeHTML(question.types.join(' / ')) +
+          '</span><span class="wrong-item-status">需再看</span></div>' +
+          '<h3>' +
+          escapeHTML(question.title) +
+          '</h3>' +
+          '<p>' +
+          escapeHTML(promptText.slice(0, 110) + (promptText.length > 110 ? '…' : '')) +
+          '</p>' +
+          '</div>' +
+          '<div class="wrong-item-actions"><button type="button" class="btn btn--sm" data-action="practice-exam-question" data-question="' +
+          escapeAttr(question.id) +
+          '">重练这题</button></div>' +
+          '</article>'
+        );
+      })
+      .join('');
+    const total = oldItems.length + examItems.length;
     return (
       '<div class="page">' +
       pageHead(
-        '错题回炉',
-        '错过的，再写一遍',
-        '答错或看过答案的题会自动进入这里，答对后自动移出。把不会的题留在这一页，直到清零。',
+        '错题与待复习',
+        '没掌握的，再写一遍',
+        '题库里标记「需再看」的主观题，以及代码填空答错/看过答案的题，都会集中在这里。',
         ''
       ) +
-      (items.length
+      (total
         ? '<div class="wrong-overview"><div><strong>' +
-          items.length +
-          ' 道需要回炉</strong><p>点击「重练这题」立即再写一次，或一次重练当前全部。</p></div>' +
-          '<button type="button" class="btn btn--primary" data-action="start-wrong-all">重练全部</button></div>' +
-          '<div class="wrong-list">' +
-          list +
-          '</div>'
+          total +
+          ' 道待复习</strong><p>题库需再看 ' +
+          examItems.length +
+          ' 道，代码填空错题 ' +
+          oldItems.length +
+          ' 道。</p></div><div class="wrong-overview-actions">' +
+          (examItems.length
+            ? '<button type="button" class="btn btn--primary" data-action="start-exam-review">重练题库需再看</button>'
+            : '') +
+          (oldItems.length
+            ? '<button type="button" class="btn" data-action="start-wrong-all">重练代码错题</button>'
+            : '') +
+          '</div></div>' +
+          (examItems.length
+            ? '<div class="setup-section-head"><h3>题库 · 需再看</h3><span>' +
+              examItems.length +
+              ' 道</span></div><div class="wrong-list">' +
+              examList +
+              '</div>'
+            : '') +
+          (oldItems.length
+            ? '<div class="setup-section-head"><h3>代码填空 · 错题</h3><span>' +
+              oldItems.length +
+              ' 道</span></div><div class="wrong-list">' +
+              oldList +
+              '</div>'
+            : '')
         : '<div class="empty-state"><span class="empty-icon">' +
           icon('check') +
-          '</span><strong>错题本是空的</strong><p>目前答错的题都已经重新掌握。去默写里随机抽几题，看看手感还在不在。</p><button type="button" class="btn btn--primary" style="margin-top:8px" data-action="go-practice">去默写</button></div>') +
+          '</span><strong>目前没有待复习的题</strong><p>去题库刷几题，把不会的题标记为「需再看」；或者去代码填空练几组。</p><a class="btn btn--primary" style="margin-top:8px" href="#/bank">去题库</a><a class="btn" style="margin-top:8px" href="#/practice">去默写</a></div>') +
       '</div>'
     );
   }
 
   function renderSettingsContent() {
-    const stats = overallStats();
-    const repo = BANK.meta.repo
+    const stats = examOverallStats();
+    const old = overallStats();
+    const repo = (EXAM.meta.repo || BANK.meta.repo)
       ? '<a class="repo-link" href="' +
-        escapeAttr(BANK.meta.repo) +
+        escapeAttr(EXAM.meta.repo || BANK.meta.repo) +
         '" target="_blank" rel="noopener">打开 GitHub 仓库 ' +
         icon('arrow') +
         '</a>'
       : '';
     return (
       '<section class="settings-section"><h3>学习档案</h3><div class="mini-stats">' +
-      '<div class="mini-stat"><span>已掌握</span><strong>' +
+      '<div class="mini-stat"><span>题库已掌握</span><strong>' +
       stats.mastered +
       ' / ' +
       stats.total +
       '</strong></div>' +
-      '<div class="mini-stat"><span>已练题</span><strong>' +
-      stats.practiced +
+      '<div class="mini-stat"><span>题库需再看</span><strong>' +
+      stats.review +
       '</strong></div>' +
-      '<div class="mini-stat"><span>待复习</span><strong>' +
-      stats.unresolved +
+      '<div class="mini-stat"><span>代码填空</span><strong>' +
+      old.mastered +
+      ' / ' +
+      old.total +
       '</strong></div>' +
       '</div><p class="settings-note">学习记录只保存在当前浏览器里。手机、电脑之间不会自动同步；换设备请用下面的导出 / 导入。</p></section>' +
       '<section class="settings-section"><h3>备份与恢复</h3><p>导出一个 JSON 文件，发送到另一台设备后导入，就能带着进度继续练。</p><div class="settings-actions">' +
@@ -1189,26 +2551,27 @@
       '导入进度</button>' +
       '<input class="file-input" type="file" accept="application/json,.json" data-import-file>' +
       '</div></section>' +
-      '<section class="settings-section"><h3>题库信息</h3><p>当前收录九次作业：' +
-      CHAPTERS.length +
-      ' 章、' +
+      '<section class="settings-section"><h3>题库信息</h3><p>当前收录期末题库 ' +
+      EXAM_QUESTIONS.length +
+      ' 题（5 个模块）、作业代码填空 ' +
       QUESTIONS.length +
-      ' 道补全题、' +
+      ' 题、学习卡片 ' +
       STUDY_CARDS.length +
-      ' 张学习卡片。版本 v' +
-      escapeHTML(VERSION) +
+      ' 张。题库版本 v' +
+      escapeHTML(EXAM_VERSION) +
       '，更新于 ' +
-      escapeHTML(UPDATED) +
-      '。</p><p class="settings-note">手机浏览器菜单里选「添加到主屏幕」，可以像 App 一样打开。</p></section>' +
+      escapeHTML(EXAM_UPDATED) +
+      '。参考答案由 AI 根据题目整理，主观题请先自己写再对照。</p><p class="settings-note">手机浏览器菜单里选「添加到主屏幕」，可以像 App 一样打开。</p></section>' +
       '<section class="settings-section"><h3>如何更新题库</h3><p>老师给出新作业、新题型或考试范围后，按下面的顺序更新：</p><ol class="update-steps">' +
-      '<li>在电脑上修改 <code>data/bank.js</code>（题目、答案、版本号）和 <code>data/study.js</code>（学习卡片）。</li>' +
+      '<li>期末题库在 <code>data/exam.js</code>（题目、答案、图、版本号），复习要点在 <code>data/review.js</code>。</li>' +
+      '<li>作业代码填空和代码卡片在 <code>data/bank.js</code>、<code>data/study.js</code>（补充内容）。</li>' +
       '<li>把修改提交到 GitHub 仓库的 main 分支，GitHub Pages 会自动更新。</li>' +
       '<li>手机重新打开网页或刷新一次；如仍是旧版，完全关掉页面再打开。</li>' +
       '</ol>' +
-      '<p class="settings-note">新增题目后请把 <code>bank.js</code> 里的 <code>meta.version</code> 加一，方便区分题库版本。</p>' +
+      '<p class="settings-note">新增期末题目后请把 <code>exam.js</code> 里的 <code>meta.version</code> 加一，方便区分题库版本。</p>' +
       repo +
       '</section>' +
-      '<section class="settings-section danger-zone"><h3>重置</h3><p>清空全部掌握记录、错题和未完成的练习，回到初始状态。这个操作不能撤销。</p><button type="button" class="btn btn--sm btn--danger" data-action="reset-progress">清空学习记录</button></section>'
+      '<section class="settings-section danger-zone"><h3>重置</h3><p>清空题库自评、代码填空记录、待复习和未完成的练习，回到初始状态。这个操作不能撤销。</p><button type="button" class="btn btn--sm btn--danger" data-action="reset-progress">清空学习记录</button></section>'
     );
   }
 
@@ -1502,7 +2865,9 @@
       schema: 1,
       exportedAt: new Date().toISOString(),
       version: VERSION,
+      examVersion: EXAM_VERSION,
       progress: state.progress,
+      examProgress: state.examProgress,
       settings: { practiceOrder: state.settings.practiceOrder }
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -1523,18 +2888,29 @@
     try {
       const text = await file.text();
       const data = JSON.parse(text);
-      const rawProgress =
-        data && typeof data === 'object' && data.progress && typeof data.progress === 'object'
-          ? data.progress
-          : data;
-      const imported = sanitizeProgress(rawProgress);
-      if (!Object.keys(imported).length) {
+      const parsed = data && typeof data === 'object' ? data : {};
+      const hasOld = parsed.progress && typeof parsed.progress === 'object' && !Array.isArray(parsed.progress);
+      const hasExam = parsed.examProgress && typeof parsed.examProgress === 'object' && !Array.isArray(parsed.examProgress);
+      let importedOld = hasOld ? sanitizeProgress(parsed.progress) : null;
+      let importedExam = hasExam ? sanitizeExamProgress(parsed.examProgress) : null;
+      if (importedOld === null && importedExam === null) {
+        const legacy = sanitizeProgress(parsed);
+        if (Object.keys(legacy).length) importedOld = legacy;
+      }
+      if (importedOld === null && importedExam === null) {
         toast('没有找到可导入的学习记录');
         return;
       }
       if (!window.confirm('导入会覆盖当前的学习记录，确定继续吗？')) return;
-      state.progress = imported;
+      if (importedOld !== null) state.progress = importedOld;
+      if (importedExam !== null) state.examProgress = importedExam;
       state.session = null;
+      state.exam.drill = null;
+      state.exam.view = 'list';
+      state.exam.section = 'all';
+      state.exam.status = 'all';
+      state.exam.query = '';
+      state.review.section = 'all';
       if (data && data.settings && data.settings.practiceOrder === 'random') state.settings.practiceOrder = 'random';
       persist();
       closeModal();
@@ -1549,7 +2925,13 @@
   function resetProgress() {
     if (!window.confirm('确定清空全部学习记录吗？这个操作不能撤销。')) return;
     state.progress = {};
+    state.examProgress = {};
     state.session = null;
+    state.exam.drill = null;
+    state.exam.view = 'list';
+    state.exam.section = 'all';
+    state.exam.status = 'all';
+    state.exam.query = '';
     persist();
     closeModal();
     renderRoute({ animate: false, scroll: true });
@@ -1573,8 +2955,15 @@
       state.session = null;
       persist();
     }
+    if (route !== 'bank' && state.exam.drill && state.exam.drill.done) {
+      state.exam.drill = null;
+      state.exam.view = 'list';
+      persist();
+    }
     let html = '';
     if (route === 'study') html = renderStudy();
+    else if (route === 'bank') html = renderBank();
+    else if (route === 'review') html = renderReview();
     else if (route === 'practice') html = renderPractice();
     else if (route === 'wrong') html = renderWrong();
     else html = renderHome();
@@ -1584,6 +2973,7 @@
       if (page) page.classList.add('is-static');
     }
     if (route === 'study') applyStudyFilters();
+    if (route === 'bank') applyExamSearchFilters();
     updateChrome();
     if (opts.scroll !== false) window.scrollTo(0, 0);
   }
@@ -1605,6 +2995,58 @@
       case 'go-practice':
         navigate('practice');
         break;
+      case 'go-bank':
+        navigate('bank');
+        break;
+      case 'start-exam-home':
+        startExamHome();
+        break;
+      case 'continue-exam-drill':
+        continueExamDrill();
+        break;
+      case 'exam-start-drill':
+        startExamDrillFromFilters();
+        break;
+      case 'exam-show-list':
+        showExamList();
+        break;
+      case 'exam-drill-restart':
+        restartExamDrill();
+        break;
+      case 'exam-drill-next':
+        nextExamDrill();
+        break;
+      case 'exam-mark':
+        markExamQuestion(element.dataset.examId, element.dataset.result);
+        break;
+      case 'exam-section':
+        setExamSection(element.dataset.section);
+        break;
+      case 'exam-status-filter':
+        setExamStatus(element.dataset.status);
+        break;
+      case 'clear-exam-search':
+        clearExamSearch();
+        break;
+      case 'exam-start-section':
+        startExamSectionDrill(element.dataset.section);
+        break;
+      case 'start-exam-review':
+        startExamReviewDrill();
+        break;
+      case 'practice-exam-question':
+        startExamQuestionDrill(element.dataset.question);
+        break;
+      case 'review-filter':
+        setReviewSection(element.dataset.section);
+        break;
+      case 'review-section': {
+        const sectionId = element.dataset.section;
+        state.review.section = sectionId === 'all' || EXAM_SECTION_BY_ID.has(sectionId) ? sectionId : 'all';
+        persist();
+        navigate('review');
+        break;
+      }
       case 'study-chapter': {
         const chapterId = element.dataset.chapter;
         state.study.chapter = CHAPTER_BY_ID.has(chapterId) ? chapterId : 'all';
@@ -1718,6 +3160,11 @@
     if (target.id === 'study-search') {
       state.study.query = target.value;
       applyStudyFilters();
+      return;
+    }
+    if (target.id === 'exam-search') {
+      state.exam.query = target.value;
+      applyExamSearchFilters();
       return;
     }
     if (target.classList && target.classList.contains('blank-input')) {
