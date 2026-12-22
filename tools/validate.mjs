@@ -9,9 +9,13 @@ const context = { window: {} };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(root, 'data', 'bank.js'), 'utf8'), context, { filename: 'data/bank.js' });
 vm.runInContext(fs.readFileSync(path.join(root, 'data', 'study.js'), 'utf8'), context, { filename: 'data/study.js' });
+vm.runInContext(fs.readFileSync(path.join(root, 'data', 'exam.js'), 'utf8'), context, { filename: 'data/exam.js' });
+vm.runInContext(fs.readFileSync(path.join(root, 'data', 'review.js'), 'utf8'), context, { filename: 'data/review.js' });
 
 const bank = context.window.DS_BANK;
 const study = context.window.DS_STUDY;
+const exam = context.window.DS_EXAM;
+const review = context.window.DS_REVIEW;
 const errors = [];
 const fail = (message) => errors.push(message);
 
@@ -20,6 +24,12 @@ if (!bank || !Array.isArray(bank.questions) || !Array.isArray(bank.chapters)) {
 }
 if (!study || !Array.isArray(study.cards)) {
   fail('data/study.js 没有导出有效的 DS_STUDY');
+}
+if (!exam || !Array.isArray(exam.questions) || !Array.isArray(exam.sections)) {
+  fail('data/exam.js 没有导出有效的 DS_EXAM');
+}
+if (!review || !Array.isArray(review.cards) || !Array.isArray(review.guide)) {
+  fail('data/review.js 没有导出有效的 DS_REVIEW');
 }
 if (errors.length) {
   console.error(errors.join('\n'));
@@ -83,6 +93,85 @@ bank.chapters.forEach((chapter) => {
   if (!study.cards.some((card) => card.chapter === chapter.id)) fail(`章节 ${chapter.id} 没有学习卡片`);
 });
 
+const examSectionIds = new Set();
+exam.sections.forEach((section, index) => {
+  if (!section.id || examSectionIds.has(section.id)) fail(`期末题库章节 id 重复或为空：${section.id}`);
+  examSectionIds.add(section.id);
+  if (section.num !== index + 1) fail(`期末题库章节编号不连续：${section.id}`);
+});
+
+const examQuestionIds = new Set();
+const examNumbers = new Set();
+const figureRefs = new Set();
+function checkBlocks(blocks, label) {
+  if (!Array.isArray(blocks) || !blocks.length) {
+    fail(`${label} 没有内容块`);
+    return;
+  }
+  blocks.forEach((block) => {
+    if (!block || !block.kind) {
+      fail(`${label} 存在缺少 kind 的内容块`);
+      return;
+    }
+    if (block.kind === 'diagram') figureRefs.add(block.figure);
+    if (block.kind === 'code' && !block.code) fail(`${label} 的代码块为空`);
+    if (block.kind === 'table' && (!Array.isArray(block.head) || !Array.isArray(block.rows))) {
+      fail(`${label} 的 table 结构不完整`);
+    }
+  });
+}
+exam.questions.forEach((question) => {
+  if (!question.id || examQuestionIds.has(question.id)) fail(`期末题目 id 重复或为空：${question.id}`);
+  examQuestionIds.add(question.id);
+  if (!Number.isInteger(question.number) || examNumbers.has(question.number)) {
+    fail(`期末题目编号重复或非法：${question.id}`);
+  }
+  examNumbers.add(question.number);
+  if (!examSectionIds.has(question.section)) fail(`期末题目 ${question.id} 的章节不存在`);
+  ['title', 'tags', 'types', 'prompt', 'answer'].forEach((key) => {
+    if (!question[key] || (Array.isArray(question[key]) && !question[key].length)) {
+      fail(`期末题目 ${question.id} 缺少 ${key}`);
+    }
+  });
+  checkBlocks(question.prompt, `题目 ${question.id} 题面`);
+  checkBlocks(question.answer, `题目 ${question.id} 答案`);
+});
+
+if (exam.questions.length !== exam.meta.total) {
+  fail(`meta.total=${exam.meta.total}，但题目数为 ${exam.questions.length}`);
+}
+if (exam.questions.length !== 37) fail(`期末题库应为 37 题，当前 ${exam.questions.length} 题`);
+for (let number = 1; number <= exam.questions.length; number += 1) {
+  if (!examNumbers.has(number)) fail(`缺少第 ${number} 题`);
+}
+figureRefs.forEach((figure) => {
+  if (!exam.figures || !exam.figures[figure]) fail(`题目引用了不存在的图：${figure}`);
+});
+Object.entries(exam.figures || {}).forEach(([id, figure]) => {
+  if (figure.type === 'tree' && !figure.root) fail(`图 ${id} 缺少 root`);
+  if (figure.type === 'graph' && (!Array.isArray(figure.nodes) || !Array.isArray(figure.edges))) {
+    fail(`图 ${id} 缺少 nodes 或 edges`);
+  }
+});
+
+const reviewIds = new Set();
+review.cards.forEach((card) => {
+  if (!card.id || reviewIds.has(card.id)) fail(`复习卡片 id 重复或为空：${card.id}`);
+  reviewIds.add(card.id);
+  if (!examSectionIds.has(card.section)) fail(`复习卡片 ${card.id} 的章节不存在`);
+  if (!Array.isArray(card.questionIds) || !card.questionIds.length) fail(`复习卡片 ${card.id} 缺少对应题号`);
+  (card.questionIds || []).forEach((number) => {
+    if (!examNumbers.has(number)) fail(`复习卡片 ${card.id} 引用了不存在的题号 ${number}`);
+  });
+  checkBlocks(card.body, `复习卡片 ${card.id}`);
+});
+review.guide.forEach((item, index) => {
+  if (!item.title) fail(`复习指南第 ${index + 1} 项缺少标题`);
+  checkBlocks(item.body, `复习指南第 ${index + 1} 项`);
+});
+if (!/^\d{4}-\d{2}-\d{2}$/.test(exam.meta.updated || '')) fail('exam.meta.updated 应为 YYYY-MM-DD');
+if (!exam.meta.version) fail('缺少 exam.meta.version');
+
 if (!/^\d{4}-\d{2}-\d{2}$/.test(bank.meta.updated || '')) fail('meta.updated 应为 YYYY-MM-DD');
 if (!bank.meta.version) fail('缺少 meta.version');
 
@@ -93,5 +182,5 @@ if (errors.length) {
 }
 
 console.log(
-  `校验通过：${bank.chapters.length} 章 / ${bank.questions.length} 题 / ${blankCount} 空 / ${study.cards.length} 张学习卡片 / v${bank.meta.version}`
+  `校验通过：期末题库 ${exam.questions.length} 题 / ${review.cards.length} 张复习卡片，作业补充 ${bank.chapters.length} 章 / ${bank.questions.length} 题 / ${blankCount} 空 / ${study.cards.length} 张代码卡片`
 );
