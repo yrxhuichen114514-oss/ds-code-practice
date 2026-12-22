@@ -118,7 +118,7 @@ async function main() {
     console.log(`创建仓库 ${owner}/${repo} …`);
     await request('POST', '/user/repos', {
       name: repo,
-      description: '数据结构 · 代码默写室：关键代码学习、补全代码练习与错题本。',
+      description: '数据结构 · 期末刷题室：37 道期末题库、AI 参考答案、复习要点与错题回炉。',
       private: false,
       auto_init: true,
       has_issues: false,
