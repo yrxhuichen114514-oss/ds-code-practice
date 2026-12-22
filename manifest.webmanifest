@@ -1,7 +1,7 @@
 {
-  "name": "数据结构 · 代码默写室",
-  "short_name": "DS 默写室",
-  "description": "九次作业 42 道补全题：关键代码学习、默写练习与错题回炉。",
+  "name": "数据结构 · 期末刷题室",
+  "short_name": "DS 刷题室",
+  "description": "37 道期末题库、AI 参考答案、考法复习要点、错题回炉。",
   "lang": "zh-CN",
   "start_url": "./#/home",
   "scope": "./",
