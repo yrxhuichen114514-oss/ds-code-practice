@@ -50,6 +50,7 @@
     ANIM_SCENARIOS.some((scenario) => scenario.section === section.id)
   );
   const ANIM_SECTION_BY_ID = new Map(ANIM_SECTIONS.map((s) => [s.id, s]));
+  const ANIM_SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2];
   const STORAGE_KEY = 'ds-code-practice-v1';
   const THEME_KEY = 'ds-theme';
 
@@ -383,7 +384,7 @@
             Math.max(0, animScenario.frames.length - 1)
           );
         }
-        if ([1, 1.5, 2].includes(Number(raw.anim.speed))) base.anim.speed = Number(raw.anim.speed);
+        if (ANIM_SPEEDS.includes(Number(raw.anim.speed))) base.anim.speed = Number(raw.anim.speed);
       }
       if (raw.session && raw.session.version !== VERSION) {
         sessionDroppedOnLoad = true;
@@ -2443,7 +2444,7 @@
     if (!(state.anim.section === 'all' || ANIM_SECTION_BY_ID.has(state.anim.section))) {
       state.anim.section = 'all';
     }
-    if (![1, 1.5, 2].includes(Number(state.anim.speed))) state.anim.speed = 1;
+    if (!ANIM_SPEEDS.includes(Number(state.anim.speed))) state.anim.speed = 1;
     let scenario = ANIM_SCENARIO_BY_ID.get(state.anim.id);
     if (!scenario) scenario = ANIM_SCENARIOS[0];
     if (state.anim.section !== 'all' && scenario.section !== state.anim.section) {
@@ -2586,13 +2587,22 @@
       '<button type="button" class="btn btn--sm btn--ghost" data-action="anim-result">' +
       icon('target') +
       '看画图结果</button>' +
-      '<button type="button" class="btn btn--sm btn--ghost" data-action="anim-speed">' +
-      icon('clock') +
-      '速度 ' +
-      escapeHTML(state.anim.speed) +
-      '×</button>' +
       '</div>' +
-      '</div>'
+      '</div>' +
+      '<div class="anim-speed-row"><span class="anim-speed-label">' +
+      icon('clock') +
+      '速度</span><div class="anim-speed-options">' +
+      ANIM_SPEEDS.map(
+        (speed) =>
+          '<button type="button" class="anim-speed-option' +
+          (Number(state.anim.speed) === speed ? ' is-active' : '') +
+          '" data-action="anim-speed-set" data-speed="' +
+          speed +
+          '">' +
+          speed +
+          '×</button>'
+      ).join('') +
+      '</div></div>'
     );
   }
 
@@ -2902,16 +2912,16 @@
     refreshAnimPlayer();
   }
 
-  function cycleAnimSpeed() {
+  function setAnimSpeed(speed) {
     if (getRoute() !== 'anim' || state.anim.mode !== 'play') return;
-    const speeds = [1, 1.5, 2];
-    const current = speeds.indexOf(Number(state.anim.speed));
+    const nextSpeed = Number(speed);
+    if (!ANIM_SPEEDS.includes(nextSpeed)) return;
     const wasPlaying = animPlaying;
     if (animTimer) {
       clearInterval(animTimer);
       animTimer = null;
     }
-    state.anim.speed = speeds[(current + 1) % speeds.length];
+    state.anim.speed = nextSpeed;
     persist();
     if (wasPlaying) {
       animPlaying = true;
@@ -4134,8 +4144,8 @@
       case 'anim-result':
         jumpAnimResult();
         break;
-      case 'anim-speed':
-        cycleAnimSpeed();
+      case 'anim-speed-set':
+        setAnimSpeed(element.dataset.speed);
         break;
       case 'start-exam-home':
         startExamHome();
