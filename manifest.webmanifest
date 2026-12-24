@@ -1,7 +1,7 @@
 {
   "name": "数据结构 · 期末刷题室",
   "short_name": "DS 刷题室",
-  "description": "37 道期末题库、AI 参考答案、考法复习要点、错题回炉。",
+  "description": "37 道期末题库、17 个算法动画、画图答案、AI 参考答案、考法复习要点、错题回炉。",
   "lang": "zh-CN",
   "start_url": "./#/home",
   "scope": "./",
