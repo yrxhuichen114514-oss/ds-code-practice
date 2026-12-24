@@ -6,6 +6,7 @@
   const STUDY = window.DS_STUDY;
   const EXAM = window.DS_EXAM;
   const REVIEW = window.DS_REVIEW;
+  const ANIM = window.DS_ANIM;
   const view = document.getElementById('view');
 
   if (
@@ -13,15 +14,17 @@
     !STUDY ||
     !EXAM ||
     !REVIEW ||
+    !ANIM ||
     !Array.isArray(BANK.questions) ||
     !Array.isArray(BANK.chapters) ||
     !Array.isArray(EXAM.questions) ||
     !Array.isArray(EXAM.sections) ||
     !Array.isArray(STUDY.cards) ||
-    !Array.isArray(REVIEW.cards)
+    !Array.isArray(REVIEW.cards) ||
+    !Array.isArray(ANIM.scenarios)
   ) {
     view.innerHTML =
-      '<div class="empty-state"><strong>题库加载失败</strong><p>请确认 data/bank.js、data/study.js、data/exam.js、data/review.js 都存在，然后刷新页面。</p></div>';
+      '<div class="empty-state"><strong>题库加载失败</strong><p>请确认 data/bank.js、data/study.js、data/exam.js、data/review.js、data/anim.js 都存在，然后刷新页面。</p></div>';
     return;
   }
 
@@ -35,11 +38,18 @@
   const EXAM_QUESTIONS = EXAM.questions;
   const EXAM_SECTIONS = EXAM.sections;
   const REVIEW_CARDS = REVIEW.cards;
+  const ANIM_SCENARIOS = ANIM.scenarios;
+  const ANIM_EXTRA_RESULTS = ANIM.extraResults || [];
   const QUESTION_BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));
   const CHAPTER_BY_ID = new Map(CHAPTERS.map((c) => [c.id, c]));
   const STUDY_CARD_BY_ID = new Map(STUDY_CARDS.map((c) => [c.id, c]));
   const EXAM_QUESTION_BY_ID = new Map(EXAM_QUESTIONS.map((q) => [q.id, q]));
   const EXAM_SECTION_BY_ID = new Map(EXAM_SECTIONS.map((s) => [s.id, s]));
+  const ANIM_SCENARIO_BY_ID = new Map(ANIM_SCENARIOS.map((s) => [s.id, s]));
+  const ANIM_SECTIONS = EXAM_SECTIONS.filter((section) =>
+    ANIM_SCENARIOS.some((scenario) => scenario.section === section.id)
+  );
+  const ANIM_SECTION_BY_ID = new Map(ANIM_SECTIONS.map((s) => [s.id, s]));
   const STORAGE_KEY = 'ds-code-practice-v1';
   const THEME_KEY = 'ds-theme';
 
@@ -96,6 +106,14 @@
     })
   );
 
+  const ANIM_BY_QUESTION = new Map();
+  ANIM_SCENARIOS.forEach((scenario) => {
+    (scenario.questionNumbers || []).forEach((number) => {
+      if (!ANIM_BY_QUESTION.has(number)) ANIM_BY_QUESTION.set(number, []);
+      ANIM_BY_QUESTION.get(number).push(scenario);
+    });
+  });
+
   const ICONS = {
     home: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.4v-6H9.4v6H5a1 1 0 0 1-1-1v-9.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
     book: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 5.5A2.5 2.5 0 0 1 6 3h4.5v17H6a2.5 2.5 0 0 1-2.5-2.5v-12ZM20.5 5.5A2.5 2.5 0 0 0 18 3h-4.5v17H18a2.5 2.5 0 0 0 2.5-2.5v-12Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
@@ -112,6 +130,9 @@
     info: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v5M12 7.3v.3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11a8 8 0 0 0-13.6-4.9L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 13.6 4.9L20 15.5M20 20v-4.5h-4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     play: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 9 6-9 6V6Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5.5v13M16 5.5v13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    stepBack: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 5v14M18 6l-8 6 8 6V6Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+    stepForward: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 5v14M6 6l8 6-8 6V6Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>',
     shuffle: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h2.8c4.4 0 6 10 10.4 10H20M4 17h2.8c1.4 0 2.5-1 3.5-2.2M13.8 9c1-1.2 2-2 3.4-2H20M17 4l3 3-3 3M17 14l3 3-3 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -124,16 +145,18 @@
 
   const NAV = [
     { route: 'home', label: '总览', icon: 'home' },
-    { route: 'review', label: '复习', icon: 'book' },
+    { route: 'anim', label: '动画', icon: 'play' },
     { route: 'bank', label: '题库', icon: 'list' },
+    { route: 'review', label: '复习', icon: 'book' },
     { route: 'practice', label: '默写', icon: 'code' },
     { route: 'wrong', label: '错题', icon: 'review' }
   ];
 
   const ROUTE_TITLES = {
     home: '总览',
-    review: '复习',
+    anim: '动画',
     bank: '题库',
+    review: '复习',
     practice: '默写',
     wrong: '错题',
     study: '代码卡片'
@@ -142,6 +165,8 @@
   let state;
   let sessionDroppedOnLoad = false;
   let diagramSeq = 0;
+  let animTimer = null;
+  let animPlaying = false;
 
   function icon(name) {
     return ICONS[name] || '';
@@ -318,7 +343,14 @@
       study: { chapter: 'all', query: '' },
       examProgress: {},
       exam: { section: 'all', status: 'all', view: 'list', query: '', drill: null },
-      review: { section: 'all' }
+      review: { section: 'all' },
+      anim: {
+        id: ANIM_SCENARIOS[0] ? ANIM_SCENARIOS[0].id : '',
+        mode: 'play',
+        section: 'all',
+        step: 0,
+        speed: 1
+      }
     };
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
@@ -339,6 +371,19 @@
       }
       if (raw.review && typeof raw.review === 'object') {
         if (EXAM_SECTION_BY_ID.has(raw.review.section) || raw.review.section === 'all') base.review.section = raw.review.section;
+      }
+      if (raw.anim && typeof raw.anim === 'object') {
+        if (ANIM_SCENARIO_BY_ID.has(raw.anim.id)) base.anim.id = raw.anim.id;
+        if (raw.anim.mode === 'play' || raw.anim.mode === 'result') base.anim.mode = raw.anim.mode;
+        if (ANIM_SECTION_BY_ID.has(raw.anim.section) || raw.anim.section === 'all') base.anim.section = raw.anim.section;
+        const animScenario = ANIM_SCENARIO_BY_ID.get(base.anim.id);
+        if (animScenario) {
+          base.anim.step = Math.min(
+            Math.max(0, Math.floor(Number(raw.anim.step) || 0)),
+            Math.max(0, animScenario.frames.length - 1)
+          );
+        }
+        if ([1, 1.5, 2].includes(Number(raw.anim.speed))) base.anim.speed = Number(raw.anim.speed);
       }
       if (raw.session && raw.session.version !== VERSION) {
         sessionDroppedOnLoad = true;
@@ -802,6 +847,70 @@
     );
   }
 
+  function renderExamTypePanel() {
+    const types = [
+      {
+        score: '10′ × 3 道',
+        title: '算法理解（画图）',
+        desc: '看动画把每一步走一遍；用「画图答案」核对最终图。',
+        link: '动画图解',
+        href: '#/anim',
+        icon: 'play'
+      },
+      {
+        score: '15′ × 2 道',
+        title: '算法应用（含画图）',
+        desc: 'Prim、Kruskal、Dijkstra、Huffman、遍历还原。',
+        link: '题库应用题',
+        href: '#/bank',
+        icon: 'target'
+      },
+      {
+        score: '25′',
+        title: '简答题',
+        desc: '公式、条件、对比、判断，用复习卡背要点。',
+        link: '复习要点',
+        href: '#/review',
+        icon: 'book'
+      },
+      {
+        score: '15′',
+        title: '编程',
+        desc: '第 30–37 题的完整函数模板，背边界和核心语句。',
+        link: '题库第 30–37 题',
+        href: '#/bank',
+        attrs: ' data-action="bank-section" data-section="design"',
+        icon: 'code'
+      }
+    ];
+    return (
+      '<div class="section-head"><div><h2>按题型拿分</h2><p>画图相关 60 分：先看动画，再自己画；简答 25 分背要点；编程 15 分写模板。</p></div></div>' +
+      '<div class="exam-type-grid">' +
+      types
+        .map(
+          (item) =>
+            '<a class="exam-type-card" href="' +
+            item.href +
+            '"' +
+            (item.attrs || '') +
+            '"><div class="exam-type-top"><span class="exam-type-score">' +
+            escapeHTML(item.score) +
+            '</span><span class="exam-type-icon">' +
+            icon(item.icon) +
+            '</span></div><h3>' +
+            escapeHTML(item.title) +
+            '</h3><p>' +
+            escapeHTML(item.desc) +
+            '</p><span class="exam-type-link">' +
+            escapeHTML(item.link) +
+            icon('arrow') +
+            '</span></a>'
+        )
+        .join('') +
+      '</div>'
+    );
+  }
+
   function renderHome() {
     const stats = examOverallStats();
     const old = overallStats();
@@ -864,6 +973,7 @@
       statCard('待复习', reviewTotal + '<small> 题</small>', '题库需再看 + 代码填空错题', 'review') +
       statCard('代码填空', old.mastered + '<small> / ' + old.total + ' 题</small>', '作业补充练习', 'code') +
       '</div>' +
+      renderExamTypePanel() +
       '<div class="section-head"><div><h2>五大模块</h2><p>每道题先做再看答案；「需再看」会自动进入待复习。</p></div></div>' +
       '<div class="chapter-grid">' +
       sectionCards +
@@ -1159,7 +1269,9 @@
     );
   }
 
-  function renderTreeSvg(figure) {
+  function renderTreeSvg(figure, animState) {
+    const animVisited = new Set((animState && animState.visited) || []);
+    const animCurrent = (animState && animState.current) || null;
     let leafIndex = 0;
     let maxDepth = 0;
     let leafCount = 0;
@@ -1234,6 +1346,8 @@
           '<g class="tree-node-group">' +
           '<circle class="tree-node' +
           (node.__leaf ? ' is-leaf' : '') +
+          (animVisited.has(node.label) ? ' is-visited' : '') +
+          (animCurrent === node.label ? ' is-current' : '') +
           '" cx="' +
           point.x +
           '" cy="' +
@@ -1269,7 +1383,24 @@
     );
   }
 
-  function renderGraphSvg(figure) {
+  function graphEdgeKey(figure, from, to) {
+    if (figure && figure.directed) return from + '>' + to;
+    return [from, to].sort().join('~');
+  }
+
+  function renderGraphSvg(figure, animState) {
+    const animVisited = new Set((animState && animState.visited) || []);
+    const animCurrent = (animState && animState.current) || null;
+    const activeEdgeKey =
+      animState && animState.active && animState.active.length >= 2
+        ? graphEdgeKey(figure, animState.active[0], animState.active[1])
+        : null;
+    const selectedEdges = new Set(
+      ((animState && animState.selected) || []).map((edge) => graphEdgeKey(figure, edge[0], edge[1]))
+    );
+    const rejectedEdges = new Set(
+      ((animState && animState.rejected) || []).map((edge) => graphEdgeKey(figure, edge[0], edge[1]))
+    );
     const radius = 25;
     const margin = 68;
     const minX = Math.min(...figure.nodes.map((node) => node.x));
@@ -1312,8 +1443,16 @@
         const offset = 14;
         const labelX = midpointX - uy * offset;
         const labelY = midpointY + ux * offset;
+        const edgeKey = graphEdgeKey(figure, edge.from, edge.to);
+        const edgeClass =
+          'graph-edge' +
+          (selectedEdges.has(edgeKey) ? ' is-selected' : '') +
+          (edgeKey === activeEdgeKey ? ' is-active' : '') +
+          (rejectedEdges.has(edgeKey) ? ' is-rejected' : '');
         return (
-          '<line class="graph-edge" x1="' +
+          '<line class="' +
+          edgeClass +
+          '" x1="' +
           x1 +
           '" y1="' +
           y1 +
@@ -1341,7 +1480,10 @@
         const point = pos.get(node.id);
         return (
           '<g class="graph-node-group">' +
-          '<circle class="graph-node" cx="' +
+          '<circle class="graph-node' +
+          (animVisited.has(node.id) ? ' is-visited' : '') +
+          (animCurrent === node.id ? ' is-current' : '') +
+          '" cx="' +
           point.x +
           '" cy="' +
           point.y +
@@ -1373,6 +1515,420 @@
       edges +
       nodes +
       '</svg>'
+    );
+  }
+
+  function renderAnimChips(items, label, className) {
+    const chips = (items || [])
+      .map((item) => '<span class="anim-chip">' + escapeHTML(item) + '</span>')
+      .join('');
+    return (
+      '<div class="anim-chip-row ' +
+      (className || '') +
+      '"><span class="anim-chip-label">' +
+      escapeHTML(label) +
+      '</span>' +
+      (chips || '<span class="anim-chip is-empty">空</span>') +
+      '</div>'
+    );
+  }
+
+  function renderAnimArrayFrame(frame) {
+    const cells = frame.values
+      .map((value, index) => {
+        const active = (frame.highlight || []).includes(index);
+        return (
+          '<div class="anim-array-cell' +
+          (active ? ' is-highlight' : '') +
+          '" style="--index:' +
+          index +
+          '">' +
+          '<span class="anim-array-index">' +
+          index +
+          '</span>' +
+          '<span class="anim-array-value">' +
+          (value === '' ? '·' : escapeHTML(value)) +
+          '</span>' +
+          '</div>'
+        );
+      })
+      .join('');
+    return (
+      '<div class="anim-array-wrap">' +
+      '<div class="anim-array-meta">length = ' +
+      escapeHTML(frame.length) +
+      '</div>' +
+      '<div class="anim-array" style="--cols:' +
+      frame.values.length +
+      '">' +
+      cells +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderAnimStackFrame(frame) {
+    const capacity = Math.max(frame.capacity || 6, frame.items.length || 0);
+    const top = frame.top;
+    const rows = [];
+    for (let index = capacity - 1; index >= 0; index -= 1) {
+      const value = frame.items[index];
+      const isEmpty = value === undefined;
+      const isTop = index === top;
+      rows.push(
+        '<div class="anim-stack-row">' +
+          '<span class="anim-stack-pointer">' +
+          (isTop ? 'top' : '') +
+          '</span>' +
+          '<div class="anim-stack-cell' +
+          (isEmpty ? ' is-empty' : '') +
+          (isTop ? ' is-top' : '') +
+          '">' +
+          (isEmpty ? '' : escapeHTML(value)) +
+          '</div>' +
+          '<span class="anim-stack-index">' +
+          index +
+          '</span>' +
+          '</div>'
+      );
+    }
+    return (
+      '<div class="anim-stack-wrap">' +
+      '<div class="anim-stack-meta">容量 6 · top = ' +
+      escapeHTML(top) +
+      (top < 0 ? '（空栈）' : '') +
+      '</div>' +
+      '<div class="anim-stack">' +
+      rows.join('') +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderAnimQueueFrame(frame) {
+    const count = frame.cells.filter((value) => value !== '' && value != null).length;
+    const cells = frame.cells
+      .map((value, index) => {
+        return (
+          '<div class="anim-queue-cell' +
+          (index === frame.front ? ' is-front' : '') +
+          (index === frame.rear ? ' is-rear' : '') +
+          (value === '' || value == null ? ' is-empty' : '') +
+          '">' +
+          '<span class="anim-queue-index">' +
+          index +
+          '</span>' +
+          '<span class="anim-queue-value">' +
+          (value === '' || value == null ? '' : escapeHTML(value)) +
+          '</span>' +
+          '</div>'
+        );
+      })
+      .join('');
+    return (
+      '<div class="anim-queue-wrap">' +
+      '<div class="anim-queue-meta">front = ' +
+      escapeHTML(frame.front) +
+      ' · rear = ' +
+      escapeHTML(frame.rear) +
+      ' · 元素个数 = ' +
+      count +
+      '</div>' +
+      '<div class="anim-queue" style="--cols:' +
+      frame.cells.length +
+      '">' +
+      cells +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderAnimBoxesFrame(frame) {
+    const items = frame.items
+      .map((value, index) => {
+        return (
+          '<span class="anim-box' +
+          ((frame.highlight || []).includes(index) ? ' is-highlight' : '') +
+          '">' +
+          escapeHTML(value) +
+          '</span>'
+        );
+      })
+      .join('');
+    return (
+      '<div class="anim-boxes-wrap">' +
+      (frame.label ? '<div class="anim-boxes-label">' + escapeHTML(frame.label) + '</div>' : '') +
+      '<div class="anim-boxes">' +
+      items +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function listNodeBoundary(node, towardX, towardY) {
+    const dx = towardX - node.x;
+    const dy = towardY - node.y;
+    if (!dx && !dy) return { x: node.x, y: node.y };
+    const scaleX = dx === 0 ? Infinity : 46 / Math.abs(dx);
+    const scaleY = dy === 0 ? Infinity : 24 / Math.abs(dy);
+    const scale = Math.min(scaleX, scaleY);
+    return { x: node.x + dx * scale, y: node.y + dy * scale };
+  }
+
+  function renderListArrow(from, to, active) {
+    const a = listNodeBoundary(from, to.x, to.y);
+    const b = listNodeBoundary(to, from.x, from.y);
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = Math.sqrt(dx * dx + dy * dy) || 1;
+    const ux = dx / length;
+    const uy = dy / length;
+    const tipX = b.x;
+    const tipY = b.y;
+    const baseX = tipX - ux * 9;
+    const baseY = tipY - uy * 9;
+    const normalX = -uy * 4.4;
+    const normalY = ux * 4.4;
+    return (
+      '<line class="list-edge' +
+      (active ? ' is-active' : '') +
+      '" x1="' +
+      a.x +
+      '" y1="' +
+      a.y +
+      '" x2="' +
+      baseX +
+      '" y2="' +
+      baseY +
+      '"></line>' +
+      '<polygon class="list-arrow' +
+      (active ? ' is-active' : '') +
+      '" points="' +
+      [tipX + ',' + tipY, baseX + normalX + ',' + (baseY + normalY), baseX - normalX + ',' + (baseY - normalY)].join(' ') +
+      '"></polygon>'
+    );
+  }
+
+  function renderListSvg(frame) {
+    const nodes = frame.nodes || [];
+    if (!nodes.length) {
+      return (
+        '<div class="anim-list-empty"><span class="anim-list-empty-dot"></span>' +
+        escapeHTML(frame.emptyText || '空链表') +
+        '</div>'
+      );
+    }
+    const nodeById = new Map(nodes.map((node) => [node.id, node]));
+    const links = (frame.links || [])
+      .filter((item) => nodeById.has(item.from) && nodeById.has(item.to))
+      .map((item) =>
+        renderListArrow(nodeById.get(item.from), nodeById.get(item.to), item.active)
+      )
+      .join('');
+    const pointerGroups = new Map();
+    (frame.pointers || []).forEach((pointer) => {
+      if (!nodeById.has(pointer.to)) return;
+      if (!pointerGroups.has(pointer.to)) pointerGroups.set(pointer.to, []);
+      pointerGroups.get(pointer.to).push(pointer);
+    });
+    const pointers = Array.from(pointerGroups.entries())
+      .map(([nodeId, items]) => {
+        const node = nodeById.get(nodeId);
+        const names = items.map((item) => item.name).join(' / ');
+        const dx = items.length === 1 ? items[0].dx || 0 : 0;
+        const labelX = node.x + dx;
+        const labelY = node.y - 78;
+        const topY = node.y - 27;
+        const lineEndX = node.x;
+        const lineEndY = topY;
+        const dxLine = lineEndX - labelX;
+        const dyLine = lineEndY - (labelY + 12);
+        const length = Math.sqrt(dxLine * dxLine + dyLine * dyLine) || 1;
+        const ux = dxLine / length;
+        const uy = dyLine / length;
+        const baseX = lineEndX - ux * 8;
+        const baseY = lineEndY - uy * 8;
+        const normalX = -uy * 3.8;
+        const normalY = ux * 3.8;
+        return (
+          '<text class="list-pointer-text" x="' +
+          labelX +
+          '" y="' +
+          labelY +
+          '">' +
+          escapeHTML(names) +
+          '</text>' +
+          '<line class="list-pointer-line" x1="' +
+          labelX +
+          '" y1="' +
+          (labelY + 12) +
+          '" x2="' +
+          baseX +
+          '" y2="' +
+          baseY +
+          '"></line>' +
+          '<polygon class="list-pointer-arrow" points="' +
+          [lineEndX + ',' + lineEndY, baseX + normalX + ',' + (baseY + normalY), baseX - normalX + ',' + (baseY - normalY)].join(' ') +
+          '"></polygon>'
+        );
+      })
+      .join('');
+    const boxes = nodes
+      .map((node) => {
+        return (
+          '<g class="list-node-group">' +
+          '<rect class="list-node' +
+          (node.detached ? ' is-detached' : '') +
+          '" x="' +
+          (node.x - 46) +
+          '" y="' +
+          (node.y - 24) +
+          '" width="92" height="48" rx="13"></rect>' +
+          '<text class="list-node-label" x="' +
+          node.x +
+          '" y="' +
+          (node.y + (node.sub ? -2 : 5)) +
+          '">' +
+          escapeHTML(node.label) +
+          '</text>' +
+          (node.sub
+            ? '<text class="list-node-sub" x="' +
+              node.x +
+              '" y="' +
+              (node.y + 15) +
+              '">' +
+              escapeHTML(node.sub) +
+              '</text>'
+            : '') +
+          '</g>'
+        );
+      })
+      .join('');
+    return (
+      '<svg class="list-svg" viewBox="0 0 700 310" role="img" aria-label="' +
+      escapeAttr(frame.caption || '链表动画') +
+      '">' +
+      links +
+      pointers +
+      boxes +
+      '</svg>'
+    );
+  }
+
+  function renderAnimListFrame(frame) {
+    return '<div class="anim-list-wrap">' + renderListSvg(frame) + '</div>';
+  }
+
+  function getAnimFigure(figureKey) {
+    return figureKey && EXAM.figures ? EXAM.figures[figureKey] : null;
+  }
+
+  function renderAnimTreeFrame(frame) {
+    const figure = getAnimFigure(frame.figure);
+    if (!figure) return '';
+    const svg = renderTreeSvg(figure, {
+      visited: frame.visited || [],
+      current: frame.current || null
+    });
+    return '<figure class="diagram anim-tree-figure">' + svg + '</figure>';
+  }
+
+  function renderAnimGraphFrame(frame) {
+    const figure = getAnimFigure(frame.figure);
+    if (!figure) return '';
+    const svg = renderGraphSvg(figure, {
+      visited: frame.visited || [],
+      current: frame.current || null,
+      selected: frame.selected || [],
+      rejected: frame.rejected || [],
+      active: frame.active || null
+    });
+    return '<figure class="diagram anim-graph-figure">' + svg + '</figure>';
+  }
+
+  function renderAnimDijkstraFrame(frame) {
+    const figure = getAnimFigure(frame.figure);
+    if (!figure) return '';
+    const svg = renderGraphSvg(figure, {
+      visited: frame.visited || [],
+      current: frame.current || null
+    });
+    const ids = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'];
+    const head = ids.map((id) => '<span class="anim-dist-v">' + id + '</span>').join('');
+    const dist = ids
+      .map((id) => {
+        const value = frame.dist[id];
+        return (
+          '<span class="anim-dist-cell' +
+          (frame.current === id ? ' is-current' : '') +
+          '">' +
+          escapeHTML(value == null ? '∞' : value) +
+          '</span>'
+        );
+      })
+      .join('');
+    const prev = ids
+      .map((id) => {
+        const value = frame.prev[id];
+        return (
+          '<span class="anim-dist-cell' +
+          (frame.current === id ? ' is-current' : '') +
+          '">' +
+          escapeHTML(value == null ? '—' : value) +
+          '</span>'
+        );
+      })
+      .join('');
+    return (
+      '<div class="anim-dijkstra-wrap">' +
+      '<figure class="diagram anim-graph-figure">' +
+      svg +
+      '</figure>' +
+      '<div class="anim-dist-table">' +
+      '<div class="anim-dist-row anim-dist-head"><span class="anim-dist-label">顶点</span>' +
+      head +
+      '</div>' +
+      '<div class="anim-dist-row"><span class="anim-dist-label">D</span>' +
+      dist +
+      '</div>' +
+      '<div class="anim-dist-row"><span class="anim-dist-label">pre</span>' +
+      prev +
+      '</div>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderAnimFrame(frame) {
+    if (!frame) return '';
+    let body = '';
+    if (frame.kind === 'array') body = renderAnimArrayFrame(frame);
+    else if (frame.kind === 'list') body = renderAnimListFrame(frame);
+    else if (frame.kind === 'stack') body = renderAnimStackFrame(frame);
+    else if (frame.kind === 'queue') body = renderAnimQueueFrame(frame);
+    else if (frame.kind === 'boxes') body = renderAnimBoxesFrame(frame);
+    else if (frame.kind === 'tree') body = renderAnimTreeFrame(frame);
+    else if (frame.kind === 'graph') body = renderAnimGraphFrame(frame);
+    else if (frame.kind === 'dijkstra') body = renderAnimDijkstraFrame(frame);
+    const meta = [];
+    if (frame.frontierLabel && frame.frontier) {
+      meta.push(renderAnimChips(frame.frontier, frame.frontierLabel, 'anim-chip-row--frontier'));
+    }
+    if (frame.output) {
+      meta.push(
+        renderAnimChips(
+          frame.output,
+          frame.kind === 'tree' ? '遍历序列' : '访问顺序',
+          'anim-chip-row--output'
+        )
+      );
+    }
+    return (
+      '<div class="anim-frame">' +
+      body +
+      meta.join('') +
+      (frame.caption ? '<div class="anim-caption">' + escapeHTML(frame.caption) + '</div>' : '') +
+      '</div>'
     );
   }
 
@@ -1536,6 +2092,25 @@
     const opts = options || {};
     const section = EXAM_SECTION_BY_ID.get(question.section);
     const status = examQuestionStatus(question.id);
+    const relatedAnimations = ANIM_BY_QUESTION.get(question.number) || [];
+    const animRow = relatedAnimations.length
+      ? '<div class="question-anim-row"><span class="question-anim-label">' +
+        icon('play') +
+        '看动画</span>' +
+        relatedAnimations
+          .map(
+            (scenario) =>
+              '<button type="button" class="anim-pill" data-action="anim-open" data-anim-id="' +
+              escapeAttr(scenario.id) +
+              '" title="' +
+              escapeAttr(scenario.title) +
+              '">' +
+              escapeHTML(scenario.shortTitle || scenario.title) +
+              '</button>'
+          )
+          .join('') +
+        '</div>'
+      : '';
     return (
       '<article class="question-card exam-card" data-exam-card="' +
       escapeAttr(question.id) +
@@ -1555,6 +2130,7 @@
       '<div class="question-meta">' +
       (question.tags || []).map((tag) => '<span class="tag">' + escapeHTML(tag) + '</span>').join('') +
       '</div>' +
+      animRow +
       '<div class="exam-prompt answer-body">' +
       renderBlocks(question.prompt, { codeLabel: '类型定义' }) +
       '</div>' +
@@ -1701,12 +2277,16 @@
     const custom = viewMode === 'drill' && drill && drill.custom;
     const activeDrill = getExamDrillActive();
     const headAction =
-      viewMode === 'drill'
+      '<div class="page-head-actions"><a class="btn" href="#/anim">' +
+      icon('play') +
+      '动画图解</a>' +
+      (viewMode === 'drill'
         ? '<button type="button" class="btn" data-action="exam-show-list">返回题目列表</button>'
         : '<button type="button" class="btn btn--primary" data-action="exam-start-drill">' +
           icon('play') +
           (activeDrill ? '继续刷题' : '开始刷题') +
-          '</button>';
+          '</button>') +
+      '</div>';
     let content = '';
     if (viewMode === 'list') {
       content = renderExamControls({ showSearch: true }) + renderExamList();
@@ -1816,9 +2396,11 @@
         '复习 · 按考法整理',
         '考试怎么问，就怎么记',
         '先看通用答题动作，再看五个模块的必背公式、操作步骤和易错点。每个模块都能直接跳去刷对应题目。',
-        '<button type="button" class="btn btn--primary" data-action="exam-start-home">开始刷题 ' +
+        '<div class="page-head-actions"><a class="btn" href="#/anim">' +
+          icon('play') +
+          '动画图解</a><button type="button" class="btn btn--primary" data-action="exam-start-home">开始刷题 ' +
           icon('arrow') +
-          '</button>'
+          '</button></div>'
       ) +
       guide +
       '<div class="control-panel panel">' +
@@ -1839,6 +2421,514 @@
       '</div>' +
       '</div>'
     );
+  }
+
+  function animSectionTitle(sectionId) {
+    const section = EXAM_SECTION_BY_ID.get(sectionId);
+    return section ? section.title : '算法图解';
+  }
+
+  function ensureAnimSelection() {
+    if (!ANIM_SCENARIOS.length) return;
+    if (!state.anim || typeof state.anim !== 'object') {
+      state.anim = {
+        id: ANIM_SCENARIOS[0].id,
+        mode: 'play',
+        section: 'all',
+        step: 0,
+        speed: 1
+      };
+    }
+    if (!['play', 'result'].includes(state.anim.mode)) state.anim.mode = 'play';
+    if (!(state.anim.section === 'all' || ANIM_SECTION_BY_ID.has(state.anim.section))) {
+      state.anim.section = 'all';
+    }
+    if (![1, 1.5, 2].includes(Number(state.anim.speed))) state.anim.speed = 1;
+    let scenario = ANIM_SCENARIO_BY_ID.get(state.anim.id);
+    if (!scenario) scenario = ANIM_SCENARIOS[0];
+    if (state.anim.section !== 'all' && scenario.section !== state.anim.section) {
+      scenario = ANIM_SCENARIOS.find((item) => item.section === state.anim.section) || scenario;
+      state.anim.step = 0;
+    }
+    state.anim.id = scenario.id;
+    state.anim.step = Math.min(
+      Math.max(0, Math.floor(Number(state.anim.step) || 0)),
+      Math.max(0, scenario.frames.length - 1)
+    );
+  }
+
+  function currentAnimScenario() {
+    ensureAnimSelection();
+    return ANIM_SCENARIO_BY_ID.get(state.anim.id) || ANIM_SCENARIOS[0];
+  }
+
+  function animCategoryCount(sectionId, mode) {
+    const scenarioCount = ANIM_SCENARIOS.filter(
+      (scenario) => sectionId === 'all' || scenario.section === sectionId
+    ).length;
+    if (mode !== 'result') return scenarioCount;
+    const extraCount = ANIM_EXTRA_RESULTS.filter(
+      (result) => sectionId === 'all' || result.section === sectionId
+    ).length;
+    return scenarioCount + extraCount;
+  }
+
+  function renderAnimCategoryChips() {
+    const mode = state.anim.mode;
+    const selected = state.anim.section;
+    return (
+      '<button type="button" class="chip' +
+      (selected === 'all' ? ' is-active' : '') +
+      '" data-action="anim-section" data-section="all">全部<span class="chip-count">' +
+      animCategoryCount('all', mode) +
+      '</span></button>' +
+      ANIM_SECTIONS.map((section) => {
+        return (
+          '<button type="button" class="chip' +
+          (selected === section.id ? ' is-active' : '') +
+          '" data-action="anim-section" data-section="' +
+          escapeAttr(section.id) +
+          '">' +
+          escapeHTML(section.title) +
+          '<span class="chip-count">' +
+          animCategoryCount(section.id, mode) +
+          '</span></button>'
+        );
+      }).join('')
+    );
+  }
+
+  function renderAnimScenarioChips() {
+    const scenarios = ANIM_SCENARIOS.filter(
+      (scenario) => state.anim.section === 'all' || scenario.section === state.anim.section
+    );
+    return scenarios
+      .map(
+        (scenario) =>
+          '<button type="button" class="chip' +
+          (scenario.id === state.anim.id ? ' is-active' : '') +
+          '" data-action="anim-select" data-anim-id="' +
+          escapeAttr(scenario.id) +
+          '">' +
+          escapeHTML(scenario.title) +
+          '</button>'
+      )
+      .join('');
+  }
+
+  function renderAnimPlayerContent(scenario) {
+    const frames = scenario.frames;
+    const step = Math.min(Math.max(0, state.anim.step), frames.length - 1);
+    const frame = frames[step];
+    const resultIndex =
+      scenario.resultIndex == null ? frames.length - 1 : scenario.resultIndex;
+    const isResult = step === resultIndex;
+    const atStart = step <= 0;
+    const atEnd = step >= frames.length - 1;
+    const progress = Math.round(((step + 1) / frames.length) * 100);
+    const questionText = (scenario.questionNumbers || []).length
+      ? '对应题库第 ' + scenario.questionNumbers.join('、') + ' 题'
+      : '';
+    return (
+      '<div class="anim-player-head">' +
+      '<div class="anim-player-title">' +
+      '<span class="study-card-kicker">' +
+      escapeHTML(animSectionTitle(scenario.section)) +
+      ' · 算法理解</span>' +
+      '<h3>' +
+      escapeHTML(scenario.title) +
+      '</h3>' +
+      '<p>' +
+      escapeHTML(scenario.description) +
+      '</p>' +
+      '</div>' +
+      '<div class="anim-player-tags">' +
+      (questionText ? '<span class="tag">' + escapeHTML(questionText) + '</span>' : '') +
+      (isResult ? '<span class="anim-result-badge">画图结果</span>' : '') +
+      '</div>' +
+      '</div>' +
+      '<div class="anim-stage">' +
+      renderAnimFrame(frame) +
+      '</div>' +
+      '<div class="anim-progress">' +
+      '<div class="bar"><span style="width:' +
+      progress +
+      '%"></span></div>' +
+      '<small>第 ' +
+      (step + 1) +
+      ' / ' +
+      frames.length +
+      ' 帧' +
+      (isResult ? ' · 画图结果' : '') +
+      '</small>' +
+      '</div>' +
+      '<div class="anim-controls">' +
+      '<div class="anim-controls-main">' +
+      '<button type="button" class="btn btn--sm" data-action="anim-prev"' +
+      (atStart ? ' disabled' : '') +
+      '>' +
+      icon('stepBack') +
+      '上一步</button>' +
+      '<button type="button" class="btn btn--sm btn--primary anim-play-btn" data-action="anim-play">' +
+      icon(animPlaying ? 'pause' : 'play') +
+      (animPlaying ? '暂停' : '播放') +
+      '</button>' +
+      '<button type="button" class="btn btn--sm" data-action="anim-next"' +
+      (atEnd ? ' disabled' : '') +
+      '>下一步' +
+      icon('stepForward') +
+      '</button>' +
+      '<button type="button" class="btn btn--sm" data-action="anim-restart">' +
+      icon('refresh') +
+      '重播</button>' +
+      '</div>' +
+      '<div class="anim-controls-side">' +
+      '<button type="button" class="btn btn--sm btn--ghost" data-action="anim-result">' +
+      icon('target') +
+      '看画图结果</button>' +
+      '<button type="button" class="btn btn--sm btn--ghost" data-action="anim-speed">' +
+      icon('clock') +
+      '速度 ' +
+      escapeHTML(state.anim.speed) +
+      '×</button>' +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function refreshAnimPlayer() {
+    const player = document.getElementById('anim-player');
+    if (!player) return;
+    const scenario = currentAnimScenario();
+    const scrollY = window.scrollY;
+    player.innerHTML = renderAnimPlayerContent(scenario);
+    window.scrollTo(0, scrollY);
+  }
+
+  function stopAnimPlayback(updateUI) {
+    const hadTimer = Boolean(animTimer);
+    if (animTimer) {
+      clearInterval(animTimer);
+      animTimer = null;
+    }
+    animPlaying = false;
+    if (hadTimer) persist();
+    if (
+      updateUI !== false &&
+      getRoute() === 'anim' &&
+      state.anim.mode === 'play' &&
+      document.getElementById('anim-player')
+    ) {
+      refreshAnimPlayer();
+    }
+  }
+
+  function startAnimPlayback() {
+    const route = getRoute();
+    if (route !== 'anim' || state.anim.mode !== 'play') return;
+    const scenario = currentAnimScenario();
+    if (!scenario || scenario.frames.length <= 1) return;
+    if (state.anim.step >= scenario.frames.length - 1) state.anim.step = 0;
+    if (animTimer) clearInterval(animTimer);
+    animPlaying = true;
+    animTimer = setInterval(animTick, Math.round(1000 / Number(state.anim.speed || 1)));
+    persist();
+    refreshAnimPlayer();
+  }
+
+  function animTick() {
+    if (getRoute() !== 'anim' || state.anim.mode !== 'play' || !document.getElementById('anim-player')) {
+      stopAnimPlayback(false);
+      return;
+    }
+    const scenario = currentAnimScenario();
+    if (!scenario) {
+      stopAnimPlayback(false);
+      return;
+    }
+    if (state.anim.step >= scenario.frames.length - 1) {
+      stopAnimPlayback(true);
+      return;
+    }
+    state.anim.step += 1;
+    if (state.anim.step >= scenario.frames.length - 1) {
+      stopAnimPlayback(true);
+    } else {
+      refreshAnimPlayer();
+    }
+  }
+
+  function renderAnimResultCard(item) {
+    const questionText = (item.questionNumbers || []).length
+      ? '第 ' + item.questionNumbers.join('、') + ' 题'
+      : '';
+    return (
+      '<article class="anim-result-card">' +
+      '<div class="anim-result-head"><div><span class="study-card-kicker">' +
+      escapeHTML(item.kicker) +
+      '</span><h3>' +
+      escapeHTML(item.title) +
+      '</h3></div><div class="anim-result-tags">' +
+      '<span class="anim-result-kind">' +
+      escapeHTML(item.kindLabel) +
+      '</span>' +
+      (questionText ? '<span class="tag">' + escapeHTML(questionText) + '</span>' : '') +
+      '</div></div>' +
+      (item.description ? '<p class="anim-result-desc">' + escapeHTML(item.description) + '</p>' : '') +
+      '<div class="anim-result-body">' +
+      item.body +
+      '</div>' +
+      '</article>'
+    );
+  }
+
+  function renderAnimGallery() {
+    const sections =
+      state.anim.section === 'all'
+        ? ANIM_SECTIONS
+        : [ANIM_SECTION_BY_ID.get(state.anim.section)].filter(Boolean);
+    const html = sections
+      .map((section) => {
+        const scenarios = ANIM_SCENARIOS.filter((scenario) => scenario.section === section.id);
+        const extras = ANIM_EXTRA_RESULTS.filter((result) => result.section === section.id);
+        if (!scenarios.length && !extras.length) return '';
+        const cards = [];
+        scenarios.forEach((scenario) => {
+          const frame =
+            scenario.frames[
+              scenario.resultIndex == null ? scenario.frames.length - 1 : scenario.resultIndex
+            ];
+          cards.push(
+            renderAnimResultCard({
+              kicker: section.title + ' · 动画结果',
+              title: scenario.title,
+              kindLabel: '动画结果',
+              questionNumbers: scenario.questionNumbers,
+              description: scenario.description,
+              body: renderAnimFrame(frame)
+            })
+          );
+        });
+        extras.forEach((extra) => {
+          cards.push(
+            renderAnimResultCard({
+              kicker: section.title + ' · 题库画图',
+              title: extra.title,
+              kindLabel: '题库画图',
+              questionNumbers: extra.questionNumbers,
+              body: renderDiagram(extra.figure)
+            })
+          );
+        });
+        return (
+          '<section class="anim-gallery-section">' +
+          '<header class="anim-gallery-head"><div class="study-chapter-title"><span class="chapter-num" style="' +
+          chapterTone(section) +
+          '">' +
+          String(section.num).padStart(2, '0') +
+          '</span><div><h3>' +
+          escapeHTML(section.title) +
+          '</h3><p>' +
+          escapeHTML(section.range) +
+          ' · ' +
+          escapeHTML(section.blurb) +
+          '</p></div></div><span class="study-progress">' +
+          cards.length +
+          ' 张</span></header>' +
+          '<div class="anim-gallery-grid">' +
+          cards.join('') +
+          '</div>' +
+          '</section>'
+        );
+      })
+      .join('');
+    return html || '<div class="empty-state"><strong>暂时没有画图结果</strong><p>换一个模块试试。</p></div>';
+  }
+
+  function renderAnimPage() {
+    ensureAnimSelection();
+    const mode = state.anim.mode;
+    const scenario = currentAnimScenario();
+    const resultCount = ANIM_SCENARIOS.length + ANIM_EXTRA_RESULTS.length;
+    const toolbar =
+      '<div class="control-panel panel anim-toolbar">' +
+      '<div class="anim-toolbar-head">' +
+      '<div class="order-switch anim-mode-switch">' +
+      '<button type="button" class="' +
+      (mode === 'play' ? 'is-active' : '') +
+      '" data-action="anim-mode" data-mode="play">动画演示</button>' +
+      '<button type="button" class="' +
+      (mode === 'result' ? 'is-active' : '') +
+      '" data-action="anim-mode" data-mode="result">画图答案</button>' +
+      '</div>' +
+      '<span class="study-progress">' +
+      ANIM_SCENARIOS.length +
+      ' 个动画 · ' +
+      resultCount +
+      ' 张画图结果</span>' +
+      '</div>' +
+      '<div class="filter-row"><span class="filter-label">模块</span><div class="chip-row chip-row--wrap">' +
+      renderAnimCategoryChips() +
+      '</div></div>' +
+      (mode === 'play'
+        ? '<div class="filter-row"><span class="filter-label">场景</span><div class="chip-row anim-scenario-row">' +
+          renderAnimScenarioChips() +
+          '</div></div>'
+        : '') +
+      '</div>';
+    const note =
+      mode === 'play'
+        ? '<div class="update-card"><span class="update-icon">' +
+          icon('sparkles') +
+          '</span><div class="update-copy"><strong>算法理解（画图）10′ × 3 道</strong><p>先看动画把每一步走一遍；点「看画图结果」会跳到结果帧。考试时画结构、标指针、写下标，就是完整的画图答案。</p></div></div>'
+        : '<div class="update-card"><span class="update-icon">' +
+          icon('info') +
+          '</span><div class="update-copy"><strong>画图答案怎么用</strong><p>这里放着每个动画的结果帧，以及题库里的树图答案。先用上方模块筛选；数组标下标，链表标 p/q/s，栈标 top，队列标 front/rear。</p></div></div>';
+    const content =
+      mode === 'play'
+        ? '<div class="anim-player" id="anim-player">' +
+          renderAnimPlayerContent(scenario) +
+          '</div>'
+        : '<div class="anim-gallery-wrap">' +
+          renderAnimGallery() +
+          '</div>';
+    return (
+      '<div class="page">' +
+      pageHead(
+        '动画图解 · 算法理解',
+        '把每一步，画给你看',
+        '算法理解（画图）10 分 × 3 道：先看动画把过程走一遍，再点「画图结果」。画图答案里还收了题库的树图结果。',
+        ''
+      ) +
+      toolbar +
+      content +
+      note +
+      '</div>'
+    );
+  }
+
+  function focusActiveAnimScenario() {
+    const row = document.querySelector('.anim-scenario-row');
+    if (!row) return;
+    const active = row.querySelector('.chip.is-active');
+    if (!active) return;
+    const rowRect = row.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    if (activeRect.left < rowRect.left || activeRect.right > rowRect.right) {
+      row.scrollLeft += activeRect.left - rowRect.left - 14;
+    }
+  }
+
+  function setAnimMode(mode) {
+    if (!['play', 'result'].includes(mode)) return;
+    stopAnimPlayback(false);
+    state.anim.mode = mode;
+    persist();
+    if (getRoute() === 'anim') renderRoute({ animate: false, scroll: true });
+    else navigate('anim');
+  }
+
+  function setAnimSection(sectionId) {
+    const nextSection = sectionId === 'all' || ANIM_SECTION_BY_ID.has(sectionId) ? sectionId : 'all';
+    stopAnimPlayback(false);
+    state.anim.section = nextSection;
+    const scenario = currentAnimScenario();
+    if (nextSection !== 'all' && scenario.section !== nextSection) {
+      const first = ANIM_SCENARIOS.find((item) => item.section === nextSection);
+      if (first) {
+        state.anim.id = first.id;
+        state.anim.step = 0;
+      }
+    }
+    persist();
+    if (getRoute() === 'anim') renderRoute({ animate: false, scroll: false });
+    else navigate('anim');
+  }
+
+  function selectAnimScenario(id) {
+    const scenario = ANIM_SCENARIO_BY_ID.get(id);
+    if (!scenario) return;
+    stopAnimPlayback(false);
+    state.anim.id = scenario.id;
+    state.anim.step = 0;
+    state.anim.mode = 'play';
+    persist();
+    if (getRoute() === 'anim') renderRoute({ animate: false, scroll: false });
+    else navigate('anim');
+  }
+
+  function openAnimScenario(id) {
+    const scenario = ANIM_SCENARIO_BY_ID.get(id);
+    if (!scenario) return;
+    stopAnimPlayback(false);
+    state.anim.id = scenario.id;
+    state.anim.section = scenario.section;
+    state.anim.mode = 'play';
+    state.anim.step = 0;
+    persist();
+    if (getRoute() === 'anim') renderRoute({ animate: false, scroll: true });
+    else navigate('anim');
+  }
+
+  function moveAnimStep(delta) {
+    if (getRoute() !== 'anim' || state.anim.mode !== 'play') return;
+    stopAnimPlayback(false);
+    const scenario = currentAnimScenario();
+    if (!scenario) return;
+    state.anim.step = Math.min(
+      Math.max(0, state.anim.step + delta),
+      scenario.frames.length - 1
+    );
+    persist();
+    refreshAnimPlayer();
+  }
+
+  function restartAnim() {
+    if (getRoute() !== 'anim' || state.anim.mode !== 'play') return;
+    stopAnimPlayback(false);
+    state.anim.step = 0;
+    persist();
+    startAnimPlayback();
+  }
+
+  function jumpAnimResult() {
+    if (getRoute() !== 'anim' || state.anim.mode !== 'play') return;
+    stopAnimPlayback(false);
+    const scenario = currentAnimScenario();
+    if (!scenario) return;
+    state.anim.step =
+      scenario.resultIndex == null ? scenario.frames.length - 1 : scenario.resultIndex;
+    persist();
+    refreshAnimPlayer();
+  }
+
+  function cycleAnimSpeed() {
+    if (getRoute() !== 'anim' || state.anim.mode !== 'play') return;
+    const speeds = [1, 1.5, 2];
+    const current = speeds.indexOf(Number(state.anim.speed));
+    const wasPlaying = animPlaying;
+    if (animTimer) {
+      clearInterval(animTimer);
+      animTimer = null;
+    }
+    state.anim.speed = speeds[(current + 1) % speeds.length];
+    persist();
+    if (wasPlaying) {
+      animPlaying = true;
+      animTimer = setInterval(animTick, Math.round(1000 / Number(state.anim.speed)));
+    }
+    refreshAnimPlayer();
+  }
+
+  function showBankSection(sectionId) {
+    state.exam.section =
+      sectionId === 'all' || EXAM_SECTION_BY_ID.has(sectionId) ? sectionId : 'all';
+    state.exam.status = 'all';
+    state.exam.query = '';
+    state.exam.view = 'list';
+    state.exam.drill = null;
+    persist();
+    navigate('bank');
   }
 
   function buildExamDrillFromFilters() {
@@ -2553,7 +3643,11 @@
       '</div></section>' +
       '<section class="settings-section"><h3>题库信息</h3><p>当前收录期末题库 ' +
       EXAM_QUESTIONS.length +
-      ' 题（5 个模块）、作业代码填空 ' +
+      ' 题（5 个模块）、算法动画 ' +
+      ANIM_SCENARIOS.length +
+      ' 个、题库画图结果 ' +
+      ANIM_EXTRA_RESULTS.length +
+      ' 张、作业代码填空 ' +
       QUESTIONS.length +
       ' 题、学习卡片 ' +
       STUDY_CARDS.length +
@@ -2563,7 +3657,7 @@
       escapeHTML(EXAM_UPDATED) +
       '。参考答案由 AI 根据题目整理，主观题请先自己写再对照。</p><p class="settings-note">手机浏览器菜单里选「添加到主屏幕」，可以像 App 一样打开。</p></section>' +
       '<section class="settings-section"><h3>如何更新题库</h3><p>老师给出新作业、新题型或考试范围后，按下面的顺序更新：</p><ol class="update-steps">' +
-      '<li>期末题库在 <code>data/exam.js</code>（题目、答案、图、版本号），复习要点在 <code>data/review.js</code>。</li>' +
+      '<li>期末题库在 <code>data/exam.js</code>（题目、答案、图、版本号），复习要点在 <code>data/review.js</code>，动画帧在 <code>data/anim.js</code>。</li>' +
       '<li>作业代码填空和代码卡片在 <code>data/bank.js</code>、<code>data/study.js</code>（补充内容）。</li>' +
       '<li>把修改提交到 GitHub 仓库的 main 分支，GitHub Pages 会自动更新。</li>' +
       '<li>手机重新打开网页或刷新一次；如仍是旧版，完全关掉页面再打开。</li>' +
@@ -2951,6 +4045,9 @@
   function renderRoute(options) {
     const opts = options || {};
     const route = getRoute();
+    if (route !== 'anim' || !state.anim || state.anim.mode !== 'play') {
+      stopAnimPlayback(false);
+    }
     if (route !== 'practice' && state.session && state.session.done) {
       state.session = null;
       persist();
@@ -2963,6 +4060,7 @@
     let html = '';
     if (route === 'study') html = renderStudy();
     else if (route === 'bank') html = renderBank();
+    else if (route === 'anim') html = renderAnimPage();
     else if (route === 'review') html = renderReview();
     else if (route === 'practice') html = renderPractice();
     else if (route === 'wrong') html = renderWrong();
@@ -2974,6 +4072,7 @@
     }
     if (route === 'study') applyStudyFilters();
     if (route === 'bank') applyExamSearchFilters();
+    if (route === 'anim') focusActiveAnimScenario();
     updateChrome();
     if (opts.scroll !== false) window.scrollTo(0, 0);
   }
@@ -2997,6 +4096,46 @@
         break;
       case 'go-bank':
         navigate('bank');
+        break;
+      case 'go-anim':
+        navigate('anim');
+        break;
+      case 'go-review':
+        navigate('review');
+        break;
+      case 'bank-section':
+        showBankSection(element.dataset.section);
+        break;
+      case 'anim-open':
+        openAnimScenario(element.dataset.animId);
+        break;
+      case 'anim-select':
+        selectAnimScenario(element.dataset.animId);
+        break;
+      case 'anim-mode':
+        setAnimMode(element.dataset.mode);
+        break;
+      case 'anim-section':
+        setAnimSection(element.dataset.section);
+        break;
+      case 'anim-prev':
+        moveAnimStep(-1);
+        break;
+      case 'anim-next':
+        moveAnimStep(1);
+        break;
+      case 'anim-play':
+        if (animPlaying) stopAnimPlayback(true);
+        else startAnimPlayback();
+        break;
+      case 'anim-restart':
+        restartAnim();
+        break;
+      case 'anim-result':
+        jumpAnimResult();
+        break;
+      case 'anim-speed':
+        cycleAnimSpeed();
         break;
       case 'start-exam-home':
         startExamHome();
@@ -3149,7 +4288,7 @@
   document.addEventListener('click', (event) => {
     const target = event.target.closest('[data-action]');
     if (!target) return;
-    if (target.tagName === 'A' && target.getAttribute('href')) return;
+    if (target.tagName === 'A' && target.getAttribute('href') && !target.dataset.action) return;
     if (target.tagName === 'INPUT') return;
     event.preventDefault();
     handleAction(target.dataset.action, target);
