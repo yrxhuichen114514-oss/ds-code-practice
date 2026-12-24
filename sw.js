@@ -1,5 +1,5 @@
 /* Network-first service worker: 每次优先取新版，离线时回退到缓存。 */
-const CACHE_NAME = 'ds-code-practice-v1.2.0';
+const CACHE_NAME = 'ds-code-practice-v1.3.0';
 const PRECACHE = [
   './',
   './index.html',
